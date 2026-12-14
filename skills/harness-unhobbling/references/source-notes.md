@@ -62,3 +62,8 @@ https://claude.dev/blog/unhobbling-agent-harnesses/
 - https://platform.claude.com/docs/en/build-with-claude/effort
 - https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 - https://claude.com/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop
+
+## 相关的现成 skill（2026-12-14 查）
+
+- 官方完整版：anthropics/skills 的 `claude-api` skill 里的 `shared/prompt-audit.md`、`shared/harness-audit.md`（Apache-2.0，2026-12-04 更新），在 Claude Code 里用 `/claude-api prompt-audit`、`/claude-api harness-audit` 调用。逐行出报告和 diff，只针对 Claude。
+- 不限模型的改写版：github.com/DannyMac180/skills 的 `harness-audit`、`prompt-audit`（MIT，2026-12-09），README 说改编自这篇文章和官方 harness-audit。审 GPT、Gemini 等别家的 harness 时可以参考。
