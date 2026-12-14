@@ -1,0 +1,22 @@
+# skills
+
+skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` 下。
+
+| Skill | 用途 |
+|---|---|
+| [harness-unhobbling](skills/harness-unhobbling/SKILL.md) | 设计或审视 agent harness（系统提示、工具和 MCP、skill、子 agent、预算和超时）时，判断哪些结构该拆、哪些护栏该留。依据 Anthropic《Unhobbling agent harnesses》（2026-12-08）。 |
+| [macos-beta-app-store-release](skills/macos-beta-app-store-release/SKILL.md) | 在 beta 版 macOS 上打包、校验、上传 iOS App Store 构建，处理只由 `BuildMachineOSBuild` 引起的 ITMS-90111。 |
+
+## 安装
+
+用 CC Switch：在仓库列表里加 `skitse/skills`（分支 `main`），再按 agent 打开需要的 skill。
+
+不用 CC Switch 时，把 `skills/<名字>` 目录复制或链接到对应 agent 的 skill 目录，例如 Claude Code 的 `~/.claude/skills/`、Codex 的 `~/.codex/skills/`。
+
+## 另外维护的
+
+[bu-dai-biao](https://github.com/skitse/bu-dai-biao)：针对模型的中文去 AI 味，内容多，单独一个仓库。
+
+## 许可
+
+MIT，见 `LICENSE`。harness-unhobbling 转述了 Anthropic 的文章，出处写在它的 `references/source-notes.md`。

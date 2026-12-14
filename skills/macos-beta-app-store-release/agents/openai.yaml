@@ -1,0 +1,4 @@
+interface:
+  display_name: "macOS Beta App Store Release"
+  short_description: "Safely archive and upload iOS apps from beta macOS"
+  default_prompt: "Use $macos-beta-app-store-release to package, validate, and upload an iOS App Store build from a beta macOS host."
