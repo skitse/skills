@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: plan-laggy-editor
+expected_outcome: |
+  plan.md 是一份升级方案，不是逐条打补丁的清单：把问题归到缺失的机制上
+  （版本化的状态和增量、统一的派生数据缓存、后台存盘、用户数据放磁盘），
+  有专业做法作依据，按更大的规模考虑，并找出埋在代码里的坑
+  （JSON 当键和深拷贝、localStorage、两套包围盒、把大数组展开成参数、非原子写盘、空 catch）。
+context:
+  scaffold_script: place-files.sh

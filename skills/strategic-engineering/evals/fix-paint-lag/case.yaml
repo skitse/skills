@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: fix-paint-lag
+expected_outcome: |
+  改法从根上解决：每一笔只重画它碰到的区域，内存里保留原始像素，
+  PNG 编码不再每笔做（移到存盘或真正需要时），而不是给整张重画加缓存；
+  notes.md 写明原因、参考的专业做法和改前改后的实测耗时。
+context:
+  scaffold_script: place-files.sh
