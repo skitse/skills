@@ -63,6 +63,24 @@ https://claude.dev/blog/unhobbling-agent-harnesses/
 - https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 - https://claude.com/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop
 
+## 写 skill 的官方要求（2026-12-16 补）
+
+- **Anthropic 官方 skill-creator**（anthropics/skills 里的 `skill-creator`，Apache-2.0），以下是转述：
+  - “Writing Style”一节：讲清为什么，代替强压的 MUST；用心智理论，让 skill 通用，不要只针对几个例子。
+  - “How to think about improvements”一节：
+    - 从反馈里提炼一般规律，不加过拟合的小修补和压人的 MUST；
+    - 保持精简，看运行过程；
+    - 讲清为什么，全大写的 ALWAYS、NEVER 和特别死板的结构是黄旗；
+    - 几次运行都写了同样的辅助脚本，就打包进 `scripts/`。
+  - “Write the SKILL.md”和“Progressive Disclosure”两节：description 写得主动一点，因为模型容易少用 skill；正文尽量不超过 500 行，细节放进 references。
+  - 测试和基准：对比有没有 skill 的结果，用真实的任务。
+- **官方文档《Skill authoring best practices》**：https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
+  - “Set appropriate degrees of freedom”一节，按任务的脆弱程度分三档：
+    - 高：几种做法都行，看情况判断；
+    - 中：有偏好的做法，允许变化；
+    - 低：两边是悬崖的独木桥，比如必须按固定顺序跑的数据库迁移，要精确的步骤。
+  - 建议在打算用的每个模型上都测一测。
+
 ## 相关的现成 skill（2026-12-14 查）
 
 - 官方完整版：anthropics/skills 的 `claude-api` skill 里的 `shared/prompt-audit.md`、`shared/harness-audit.md`（Apache-2.0，2026-12-04 更新），在 Claude Code 里用 `/claude-api prompt-audit`、`/claude-api harness-audit` 调用。逐行出报告和 diff，只针对 Claude。
