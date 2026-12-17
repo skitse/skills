@@ -4,6 +4,7 @@ skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` �
 
 | Skill | 用途 |
 |---|---|
+| [deliver-data-package](skills/deliver-data-package/SKILL.md) | 毕设里给导师出“公司交付式数据包”的规格与检查清单：一个分析一个编号文件夹，里面是能直接进 R 的 TSV、一张基础图和说明；旧图并入、上一版保留、先登记台账再发。 |
 | [harness-unhobbling](skills/harness-unhobbling/SKILL.md) | 设计或审视 agent harness（系统提示、工具和 MCP、skill、子 agent、预算和超时）时，判断哪些结构该拆、哪些护栏该留。依据 Anthropic《Unhobbling agent harnesses》（2026-12-08），以及官方 skill-creator 和《Skill authoring best practices》里写 skill 的要求。 |
 | [macos-beta-app-store-release](skills/macos-beta-app-store-release/SKILL.md) | 在 beta 版 macOS 上打包、校验、上传 iOS App Store 构建，处理只由 `BuildMachineOSBuild` 引起的 ITMS-90111。 |
 | [strategic-engineering](skills/strategic-engineering/SKILL.md) | 战略式工程：按成熟专业软件的标准设计、规划、写代码，不写“能跑就行”的玩具代码。先查专业做法（附出处），从问题归纳缺失的机制、按层建，概念完整，按十倍规模设计，用最好的引擎；全面检查有覆盖表和停止标准。 |
