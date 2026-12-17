@@ -1,0 +1,6 @@
+[submodule "skills/bu-dai-biao"]
+	path = skills/bu-dai-biao
+	url = https://github.com/skitse/bu-dai-biao.git
+[submodule "skills/human-os"]
+	path = skills/human-os
+	url = https://github.com/skitse/Human-OS-Backdoor.git

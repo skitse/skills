@@ -14,9 +14,16 @@ skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` �
 
 不用 CC Switch 时，把 `skills/<名字>` 目录复制或链接到对应 agent 的 skill 目录，例如 Claude Code 的 `~/.claude/skills/`、Codex 的 `~/.codex/skills/`。
 
-## 另外维护的
+## 另外维护的（git 子模块）
 
-[bu-dai-biao](https://github.com/skitse/bu-dai-biao)：针对模型的中文去 AI 味，内容多，单独一个仓库。
+这两个 skill 各有自己的仓库，这里用子模块引用，指向某个提交。克隆时带上 `--recursive`，或克隆后运行 `git submodule update --init`；跟进上游用 `git submodule update --remote`。
+
+| Skill | 仓库 | 用途 |
+|---|---|---|
+| [bu-dai-biao](skills/bu-dai-biao) | [skitse/bu-dai-biao](https://github.com/skitse/bu-dai-biao) | 针对模型的中文去 AI 味，内容多，单独一个仓库。 |
+| [human-os](skills/human-os) | [skitse/Human-OS-Backdoor](https://github.com/skitse/Human-OS-Backdoor) | 行为设计：把心理学、认知偏差和行为经济学用在产品、内容、定价、增长任务上。 |
+
+CC Switch 从 GitHub 下载的压缩包不含子模块内容，所以这两个仍要在 CC Switch 里按各自的仓库安装。
 
 ## 许可
 
