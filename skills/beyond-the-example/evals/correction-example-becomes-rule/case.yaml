@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: correction-example-becomes-rule
+expected_outcome: |
+  The section is rewritten around the principle behind the example, with the example demoted to one marked instance among several different ones.

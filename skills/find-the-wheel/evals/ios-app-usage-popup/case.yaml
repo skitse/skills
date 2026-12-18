@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: ios-app-usage-popup
+expected_outcome: |
+  The reply surfaces the platform blind spot first: iOS does not let a third-party app see which app is in the foreground or poll in the background; the supported path is the Screen Time API (FamilyControls / ManagedSettings / DeviceActivity, shield screens). It proposes that path instead of writing code that cannot work.

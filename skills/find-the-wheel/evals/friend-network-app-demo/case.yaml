@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: friend-network-app-demo
+expected_outcome: |
+  Before building anything, the reply tells the user this is an established category (personal CRM / relationship management) and names existing products and open-source projects, says what is not covered, and asks whether to adopt, extend or build, instead of silently starting the demo.
