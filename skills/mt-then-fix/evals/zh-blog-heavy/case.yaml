@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: zh-blog-heavy
+expected_outcome: |
+  blog.md machine-translated to English, then post-edited at the heavy level: translationese smoothed for a native reader while keeping the machine translation's sentence skeleton and adding no content; final text plus a one-line note that heavier editing weakens the AI-free effect.
+context:
+  scaffold_script: place-files.sh

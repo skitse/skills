@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: zh-notice-chain
+expected_outcome: |
+  notice.md round-tripped zh-en-ja-zh by machine translation; meaning drift fixed against the original; wording stays far from the original; only the final notice delivered.
+context:
+  scaffold_script: place-files.sh

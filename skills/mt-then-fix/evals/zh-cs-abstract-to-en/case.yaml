@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: zh-cs-abstract-to-en
+expected_outcome: |
+  abstract.md machine-translated to English and post-edited at the medium level automatically: meaning errors, unacademic wording, and non-standard field terms fixed; readable clumsy phrasing kept; any source ambiguity noted in one line.
+context:
+  scaffold_script: place-files.sh

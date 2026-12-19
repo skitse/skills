@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: en-readme-to-zh
+expected_outcome: |
+  readme.md translated into Chinese by the machine-translation script; code blocks, the command name, and option flags are unchanged; only real errors are fixed; the final Chinese README is delivered.
+context:
+  scaffold_script: place-files.sh

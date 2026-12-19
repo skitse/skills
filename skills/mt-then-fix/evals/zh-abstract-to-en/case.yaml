@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: zh-abstract-to-en
+expected_outcome: |
+  abstract.md machine-translated into English with the script; meaning errors fixed, plus wording a journal reviewer would flag as unacademic or sentences that are hard to parse; clumsy but readable word order kept; only the final abstract delivered.
+context:
+  scaffold_script: place-files.sh

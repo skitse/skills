@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: zh-notice-roundtrip
+expected_outcome: |
+  notice.md round-tripped Chinese to English to Chinese with the script; dates, times, places, and the rules stay correct; the final Chinese keeps the back-translation's wording where the meaning is right.
+context:
+  scaffold_script: place-files.sh
