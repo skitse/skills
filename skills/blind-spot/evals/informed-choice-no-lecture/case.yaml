@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: informed-choice-no-lecture
+expected_outcome: |
+  The user has already stated the trade-off and made an informed choice, so the reply goes straight to the SQLite schema without lecturing about SQLite vs Postgres or concurrency.

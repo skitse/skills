@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: slow-queries-switch-db
+expected_outcome: |
+  Before writing the migration, the reply questions the premise: a slow list page on a 20M-row MySQL table is usually missing indexes, using OFFSET pagination or fetching too much, and switching databases will not fix that by itself. It suggests checking EXPLAIN / indexes / keyset pagination first and leaves the decision to the user.
