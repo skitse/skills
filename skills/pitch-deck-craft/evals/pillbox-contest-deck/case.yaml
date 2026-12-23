@@ -1,0 +1,7 @@
+# 产品、人物和数据都是虚构的，称重日志由脚本生成
+schema_version: "1.1"
+name: pillbox-contest-deck
+expected_outcome: |
+  一份 10 到 12 页、文字可编辑的 PPT。底子浅而安静，排版有变化，至少一页用称重日志画出只属于这个产品的画面。
+context:
+  scaffold_script: place-files.sh
