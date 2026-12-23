@@ -3,7 +3,7 @@
 
     ledger.py init   clone/ledger.json --product 名字 --site a=https://a.com --site b=https://b.com
     ledger.py check  clone/ledger.json --stage plan    开工前：拆全了没有
-    ledger.py freeze clone/ledger.json                 用户确认后锁定；以后条目不能删、不能改要求
+    ledger.py freeze clone/ledger.json --approved "用户的原话"   锁定；以后条目不能删、不能改要求
     ledger.py freeze clone/ledger.json --amend "用户说了什么、改了什么"
     ledger.py next   clone/ledger.json                 下一条该做什么
     ledger.py mark   clone/ledger.json F001 built --by 名字
@@ -14,7 +14,8 @@
     ledger.py report clone/ledger.json
 
 退出码：0 通过，1 没通过，2 用法或文件有错。
-它防的是漏做和提前宣布完成，防不住存心造假，所以证据仍要有人打开看。
+它防的是没学透就开工、漏做和提前宣布完成。它数不出"写得够不够深"，所以 plan 通过后会列出
+表里哪里薄，交给用户看；也防不住存心造假，证据仍要有人打开看。
 """
 
 import argparse
@@ -44,6 +45,7 @@ AREAS = {
 PRIORITY = {"must": 0, "should": 1, "could": 2}
 SEEN = {"yes", "partial", "no", "unknown"}
 SURFACE = {"read", "blocked", "out"}
+DEPTH = {"deep", "ref"}
 STATUS = {"todo", "built", "pass", "skip"}
 # 锁定后不许改的字段。做的过程中只应该变 status 和它的附属记录。
 LOCKED = ("area", "feature", "priority", "ours", "steps")
@@ -110,12 +112,27 @@ def today():
     return datetime.date.today().isoformat()
 
 
-def plan_problems(data):
+def exists(path, name):
+    full = os.path.join(os.path.dirname(os.path.abspath(path)), name)
+    return os.path.isfile(full) and os.path.getsize(full) > 0
+
+
+def plan_problems(path, data):
     out = []
     sites = [s["id"] for s in data["sites"]]
     if not sites:
         out.append("一个参考站都没有")
+    elif not any(s.get("depth") == "deep" for s in data["sites"]):
+        out.append("没有一家标 deep：至少要有一家从头到尾学透")
     for s in data["sites"]:
+        if s.get("depth") not in DEPTH:
+            out.append(f"站点 {s['id']}：depth 应为 deep（学透）或 ref（只看某一点）")
+        elif s["depth"] == "ref" and not filled(s.get("focus")):
+            out.append(f"站点 {s['id']}：只做参考，但没写 focus（来学哪一点）")
+        elif s["depth"] == "deep" and len(s.get("surfaces") or []) < 2 and not filled(s.get("only")):
+            out.append(f"站点 {s['id']}：说学透了，却只列了一个入口；真的只有一个就在 only 写明怎么确认的")
+        if not exists(path, f"sites/{s['id']}.md"):
+            out.append(f"站点 {s['id']}：没有拆解记录 sites/{s['id']}.md")
         surfaces = s.get("surfaces") or []
         if not surfaces:
             out.append(f"站点 {s['id']}：没有列出子域名和入口")
@@ -133,6 +150,8 @@ def plan_problems(data):
         entry = data["areas"].get(area) or {}
         if area not in used and not filled(entry.get("na")):
             out.append(f"业务块 {area}（{label}）：没有功能，也没写为什么不需要")
+    if "core" not in used:
+        out.append("业务块 core 不能空着：用户付钱买的那件事总得有")
     known = set(AREAS) | set(data["areas"])
 
     for f in data["features"]:
@@ -149,6 +168,9 @@ def plan_problems(data):
                 out.append(f"{i}：没写站点 {s} 有没有（yes / partial / no / unknown）")
         if any(v in ("yes", "partial") for v in seen.values()) and not f.get("evidence"):
             out.append(f"{i}：说别家有，但没有证据链接")
+        for e in f.get("evidence") or []:
+            if not filled(e) or not (e.startswith(("http://", "https://")) or exists(path, e)):
+                out.append(f"{i}：证据 {e!r} 既不是网址，也不是存在的文件")
         if not filled(f.get("ours")):
             out.append(f"{i}：没写我们做成什么样")
         if not filled(f.get("why")):
@@ -159,6 +181,29 @@ def plan_problems(data):
             out.append(f"{i}：status 应为 todo / built / pass / skip")
     if not data["features"]:
         out.append("功能总表是空的")
+    return out
+
+
+def thin_spots(data):
+    """不算错，但用户点头前该知道的薄弱处。"""
+    out = []
+    fs = data["features"]
+    na = [f"{k}（{(data['areas'][k] or {}).get('na')}）" for k in AREAS
+          if k in data["areas"] and not any(f.get("area") == k for f in fs)]
+    if na:
+        out.append(f"{len(na)} 个业务块整块不做：" + "；".join(na))
+    one = [k for k in AREAS if sum(f.get("area") == k for f in fs) == 1]
+    if one:
+        out.append("只有一条功能的业务块，可能还没拆开：" + "、".join(one))
+    short = [f["id"] for f in fs if len([x for x in f.get("steps") or [] if filled(x)]) < 3]
+    if short:
+        out.append(f"{len(short)} 条的验收步骤不到三步，可能没写出错的情况：" + "、".join(short[:10]))
+    for s in data["sites"]:
+        seen = [(f.get("seen") or {}).get(s["id"]) for f in fs]
+        if s.get("depth") == "deep" and "unknown" in seen:
+            out.append(f"学透的 {s['id']} 还有 {seen.count('unknown')} 条不知道有没有")
+        if not any(v in ("yes", "partial") for v in seen):
+            out.append(f"{s['id']} 一条都没用上，可以不看这家")
     return out
 
 
@@ -225,7 +270,8 @@ def cmd_init(a):
         sid, sep, url = s.partition("=")
         if not sep or not sid or not url:
             raise LedgerError(f"--site 要写成 id=网址：{s}")
-        sites.append({"id": sid, "url": url,
+        # 第一家默认学透，其余默认只看一点
+        sites.append({"id": sid, "url": url, "depth": "ref" if sites else "deep", "focus": "",
                       "surfaces": [{"url": url, "status": "", "note": ""}]})
     data = {
         "product": a.product,
@@ -241,26 +287,33 @@ def cmd_init(a):
 
 def cmd_check(a):
     data = load(a.ledger)
-    problems = plan_problems(data)
+    problems = plan_problems(a.ledger, data)
     if a.stage == "done":
         problems += done_problems(a.ledger, data)
     for p in problems:
         print("✗", p)
     print(f"{'没通过，' + str(len(problems)) + ' 处' if problems else '通过'}"
           f"（{a.stage}，{len(data['features'])} 条功能）")
+    if a.stage == "plan" and not problems:
+        for t in thin_spots(data):
+            print("留意：", t)
     return 1 if problems else 0
 
 
 def cmd_freeze(a):
     data = load(a.ledger)
-    problems = plan_problems(data)
+    problems = plan_problems(a.ledger, data)
     if problems:
         raise LedgerError(f"plan 检查还有 {len(problems)} 处没过，不能锁定")
     old = load_lock(a.ledger)
     if old and not filled(a.amend):
         raise LedgerError("已经锁定过；要改就用 --amend 写明用户同意了什么")
+    if not old and not filled(a.approved):
+        raise LedgerError("第一次锁定要用 --approved 写上用户看过总表后的原话")
     history = old["history"] if old else []
-    entry = {"date": today(), "note": a.amend or "首次锁定", "count": len(data["features"])}
+    entry = {"date": today(), "note": a.amend or f"首次锁定；用户原话：{a.approved}", "count": len(data["features"])}
+    if not old:
+        entry["thin"] = thin_spots(data)
     if old:
         now = {f["id"]: f for f in data["features"]}
         entry["removed"] = sorted(set(old["features"]) - set(now))
@@ -361,6 +414,8 @@ def cmd_report(a):
         for sid, x in unread:
             print(f"- {sid} {x.get('url')}：{x.get('note') or '没写原因'}")
     lock = load_lock(a.ledger)
+    if lock:
+        print(f"\n{lock['history'][0]['date']} {lock['history'][0]['note']}")
     if lock and len(lock["history"]) > 1:
         print("\n锁定后改过：")
         for h in lock["history"][1:]:
@@ -385,6 +440,7 @@ def main(argv=None):
     s.add_argument("--stage", choices=("plan", "done"), required=True)
     s = add("freeze", cmd_freeze)
     s.add_argument("--amend", default="")
+    s.add_argument("--approved", default="")
     s = add("mark", cmd_mark)
     s.add_argument("id")
     s.add_argument("status", choices=("built", "pass", "fail", "skip"))

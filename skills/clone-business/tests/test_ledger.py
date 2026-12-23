@@ -22,6 +22,10 @@ class LedgerTest(unittest.TestCase):
         d = self.read()
         for s in d["sites"]:
             s["surfaces"][0]["status"] = "read"
+            (self.dir / "sites").mkdir(exist_ok=True)
+            (self.dir / "sites" / f"{s['id']}.md").write_text("记录")
+        d["sites"][0]["surfaces"].append({"url": "https://help.a.test", "status": "read"})
+        d["sites"][1]["focus"] = "退款流程"
         for k in d["areas"]:
             d["areas"][k]["na"] = "" if k == "core" else "测试里不需要"
         d["features"] = [self.feature("F001", "could"), self.feature("F002", "must")]
@@ -55,7 +59,7 @@ class LedgerTest(unittest.TestCase):
 
     def test_full_path(self):
         self.assertEqual(self.run_("check", "--stage", "plan"), 0)
-        self.assertEqual(self.run_("freeze"), 0)
+        self.assertEqual(self.run_("freeze", "--approved", "可以"), 0)
         self.assertEqual(self.run_("check", "--stage", "done"), 1)
         self.finish("F001")
         self.assertEqual(self.run_("check", "--stage", "done"), 1)
@@ -70,6 +74,12 @@ class LedgerTest(unittest.TestCase):
             "没写站点 b": lambda d: d["features"][0]["seen"].pop("b"),
             "没有证据链接": lambda d: d["features"][0].update(evidence=[]),
             "没写验收步骤": lambda d: d["features"][0].update(steps=[" "]),
+            "没有一家标 deep": lambda d: d["sites"][0].update(depth="ref", focus="首页"),
+            "没写 focus": lambda d: d["sites"][1].update(focus=""),
+            "只列了一个入口": lambda d: d["sites"][0]["surfaces"].pop(),
+            "没有拆解记录": lambda d: d["sites"][0].update(id="c") or [f["seen"].update(c="yes") for f in d["features"]],
+            "core 不能空着": lambda d: d["areas"]["core"].update(na="不需要") or [f.update(area="support") for f in d["features"]],
+            "既不是网址": lambda d: d["features"][0].update(evidence=["x"]),
             "没写为什么": lambda d: d["features"][0].update(why=""),
         }
         good = self.read()
@@ -79,10 +89,23 @@ class LedgerTest(unittest.TestCase):
                 self.edit(fn)
                 self.assertEqual(self.run_("check", "--stage", "plan"), 1)
                 self.assertIn(text, self.out.getvalue())
-                self.assertEqual(self.run_("freeze"), 2)
+                self.assertEqual(self.run_("freeze", "--approved", "可以"), 2)
+
+    def test_first_freeze_needs_user_words(self):
+        self.assertEqual(self.run_("freeze"), 2)
+        self.assertEqual(self.run_("freeze", "--approved", "就按这个做"), 0)
+        self.run_("report")
+        self.assertIn("就按这个做", self.out.getvalue())
+
+    def test_thin_plan_is_shown(self):
+        self.edit(lambda d: d["features"].pop())
+        self.assertEqual(self.run_("check", "--stage", "plan"), 0)
+        out = self.out.getvalue()
+        for text in ("15 个业务块整块不做", "可能还没拆开：core", "不到三步", "b 一条都没用上"):
+            self.assertIn(text, out)
 
     def test_lock_catches_delete_change_add(self):
-        self.run_("freeze")
+        self.run_("freeze", "--approved", "可以")
         good = self.read()
         cases = {
             "被删掉": lambda d: d["features"].pop(),
@@ -97,10 +120,10 @@ class LedgerTest(unittest.TestCase):
                 self.assertIn(text, self.out.getvalue())
 
     def test_amend_is_recorded_and_reopens(self):
-        self.run_("freeze")
+        self.run_("freeze", "--approved", "可以")
         self.finish("F001")
         self.edit(lambda d: d["features"][0].update(ours="换个做法"))
-        self.assertEqual(self.run_("freeze"), 2)
+        self.assertEqual(self.run_("freeze", "--approved", "可以"), 2)
         self.assertEqual(self.run_("freeze", "--amend", "用户说换做法"), 0)
         self.assertEqual(self.read()["features"][0]["status"], "built")
         self.run_("report")
@@ -108,7 +131,7 @@ class LedgerTest(unittest.TestCase):
 
     def test_mark_rules(self):
         self.assertEqual(self.run_("mark", "F001", "built", "--by", "x"), 2)  # 没锁定
-        self.run_("freeze")
+        self.run_("freeze", "--approved", "可以")
         (self.dir / "p.txt").write_text("x")
         (self.dir / "empty.txt").write_text("")
         self.assertEqual(self.run_("mark", "F001", "pass", "--by", "y", "--proof", "p.txt"), 2)
@@ -121,14 +144,14 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(self.read()["features"][0]["status"], "todo")
 
     def test_hand_edited_pass_is_caught(self):
-        self.run_("freeze")
+        self.run_("freeze", "--approved", "可以")
         self.edit(lambda d: [f.update(status="pass") for f in d["features"]])
         self.assertEqual(self.run_("check", "--stage", "done"), 1)
         self.run_("report")
         self.assertIn("0/2", self.out.getvalue())
 
     def test_skip_counts_against_total(self):
-        self.run_("freeze")
+        self.run_("freeze", "--approved", "可以")
         self.finish("F002")
         self.run_("mark", "F001", "skip", "--note", "没牌照", "--approved", "这个先不做")
         self.assertEqual(self.run_("check", "--stage", "done"), 0)
