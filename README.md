@@ -9,7 +9,7 @@ skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` �
 | [blind-spot](skills/blind-spot/SKILL.md) | 先说盲区：用户提想法、做计划、下决定、让 AI 照某个做法直接执行时，先找出他看不见、而 AI 知道或一查就知道、会改变他决定的东西（错误前提、硬限制、领域常识、更省事的路、没算到的代价），先善意读懂，再说清楚，由他定。 |
 | [clone-business](skills/clone-business/SKILL.md) | 复刻一门生意：同时拆几家网站，合并成一张功能总表，加上自己的优势，做到前端、支付、客服、后台、运维都齐。总表由脚本检查和锁定，防漏做、防提前宣布完成。 |
 | [deliver-data-package](skills/deliver-data-package/SKILL.md) | 毕设里给导师出“公司交付式数据包”的规格与检查清单：一个分析一个编号文件夹，里面是能直接进 R 的 TSV、一张基础图和说明；旧图并入、上一版保留、先登记台账再发。 |
-| [distill-skill](skills/distill-skill/SKILL.md) | 博采众长做 skill：广泛收集、通读原文、拆成一条条做法，选新弃旧后合成一个自己的；也用来给旧 skill 去旧，包括它自己。 |
+| [distill-skill](skills/distill-skill/SKILL.md) | 博采众长做 skill：广泛收集、通读原文、拆成一条条做法，选新弃旧后合成一个自己的。也负责更新已有的 skill：`upstream.py` 查每个出处变了什么；每次把方法本身的教训记下来，攒够再改自己。 |
 | [find-the-wheel](skills/find-the-wheel/SKILL.md) | 动手前先找出用户的盲区、别重复造轮子：想清楚有什么是 AI 知道而用户不知道、会改变他决定的（已有成熟产品、领域常识、走不通的路、错误前提），开头就说；再上网广泛找开源项目、组件、服务和可参照的闭源产品。 |
 | [harness-unhobbling](skills/harness-unhobbling/SKILL.md) | 设计或审视 agent harness（系统提示、工具和 MCP、skill、子 agent、预算和超时）时，判断哪些结构该拆、哪些护栏该留。依据 Anthropic《Unhobbling agent harnesses》（2026-12-08），以及官方 skill-creator 和《Skill authoring best practices》里写 skill 的要求。 |
 | [lab-playbook](skills/lab-playbook/SKILL.md) | 官方经验手册：把 Anthropic 和 OpenAI 的文章整理成按场景查的做法，新的优先，附“已经改口的老建议”对照表和查新文章的脚本。 |
