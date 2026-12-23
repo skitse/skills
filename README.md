@@ -11,6 +11,7 @@ skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` �
 | [deliver-data-package](skills/deliver-data-package/SKILL.md) | 毕设里给导师出“公司交付式数据包”的规格与检查清单：一个分析一个编号文件夹，里面是能直接进 R 的 TSV、一张基础图和说明；旧图并入、上一版保留、先登记台账再发。 |
 | [distill-skill](skills/distill-skill/SKILL.md) | 博采众长做 skill：广泛收集、通读原文、拆成一条条做法，选新弃旧后合成一个自己的。也负责更新已有的 skill：`upstream.py` 查每个出处变了什么；每次把方法本身的教训记下来，攒够再改自己。 |
 | [find-the-wheel](skills/find-the-wheel/SKILL.md) | 动手前先找出用户的盲区、别重复造轮子：想清楚有什么是 AI 知道而用户不知道、会改变他决定的（已有成熟产品、领域常识、走不通的路、错误前提），开头就说；再上网广泛找开源项目、组件、服务和可参照的闭源产品。 |
+| [full-count](skills/full-count/SKILL.md) | 一个都不能少：防止 AI 在量大的活里偷懒。总数从源头数，收工时由程序重数一遍，列出少了哪些、哪些像在糊弄，再抽几项细看。读资料、翻译、处理数据、全面排查都能用。 |
 | [harness-unhobbling](skills/harness-unhobbling/SKILL.md) | 设计或审视 agent harness（系统提示、工具和 MCP、skill、子 agent、预算和超时）时，判断哪些结构该拆、哪些护栏该留。依据 Anthropic《Unhobbling agent harnesses》（2026-12-08），以及官方 skill-creator 和《Skill authoring best practices》里写 skill 的要求。 |
 | [lab-playbook](skills/lab-playbook/SKILL.md) | 官方经验手册：把 Anthropic 和 OpenAI 的文章整理成按场景查的做法，新的优先，附“已经改口的老建议”对照表和查新文章的脚本。 |
 | [seo-geo](skills/seo-geo/SKILL.md) | 让你做的东西被人和 AI 找到、看懂、选中：网站、新产品、开源项目、论文、科研软件都管，海外和中国大陆都管。带三个脚本：查爬虫能不能拿到内容，查仓库按别人会搜的词排第几，统计 AI 回答的抽样。 |
