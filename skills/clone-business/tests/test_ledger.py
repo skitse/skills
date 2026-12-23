@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -29,7 +30,13 @@ class LedgerTest(unittest.TestCase):
         for k in d["areas"]:
             d["areas"][k]["na"] = "" if k == "core" else "测试里不需要"
         d["features"] = [self.feature("F001", "could"), self.feature("F002", "must")]
+        (self.dir / "pages.json").write_text("{}")
+        self.checked()
         self.write(d)
+
+    def checked(self, **kw):
+        r = {"pages": hashlib.sha1((self.dir / "pages.json").read_bytes()).hexdigest(), "count": 1, "open": 0, "unfinished": 0, "accepted": {}, "widths": [1440, 390]}
+        (self.dir / "pagecheck.json").write_text(json.dumps({**r, **kw}))
 
     def feature(self, i, priority):
         return {"id": i, "area": "core", "feature": "做一件事", "priority": priority,
@@ -99,10 +106,28 @@ class LedgerTest(unittest.TestCase):
 
     def test_thin_plan_is_shown(self):
         self.edit(lambda d: d["features"].pop())
+        (self.dir / "pages.json").write_text('{"pages": [{}], "skip": [{"ref": "/blog", "why": "不做博客"}]}')
         self.assertEqual(self.run_("check", "--stage", "plan"), 0)
         out = self.out.getvalue()
-        for text in ("15 个业务块整块不做", "可能还没拆开：core", "不到三步", "b 一条都没用上"):
+        for text in ("15 个业务块整块不做", "可能还没拆开：core", "不到三步", "b 一条都没用上", "照着做的页面 1 个；不做 /blog（不做博客）"):
             self.assertIn(text, out)
+
+    def test_front_end_gate(self):
+        self.run_("freeze", "--approved", "可以")
+        self.finish("F001"); self.finish("F002")
+        self.assertEqual(self.run_("check", "--stage", "done"), 0)
+        for kw, text in (({"open": 3}, "3 处差异"), ({"unfinished": 1}, "1 页没查完"), ({"widths": [1440]}, "手机宽度")):
+            self.checked(**kw)
+            self.assertEqual(self.run_("check", "--stage", "done"), 1)
+            self.assertIn(text, self.out.getvalue())
+        self.checked()
+        (self.dir / "pages.json").write_text('{"pages": []}')
+        self.run_("check", "--stage", "done")
+        self.assertIn("又改了", self.out.getvalue())
+        (self.dir / "pages.json").unlink()
+        self.assertEqual(self.run_("check", "--stage", "plan"), 1)
+        self.edit(lambda d: d.update(pages_na="纯接口产品"))
+        self.assertEqual(self.run_("check", "--stage", "done"), 0)
 
     def test_lock_catches_delete_change_add(self):
         self.run_("freeze", "--approved", "可以")

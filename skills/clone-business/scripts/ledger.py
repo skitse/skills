@@ -20,6 +20,7 @@
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import sys
@@ -184,7 +185,32 @@ def plan_problems(path, data):
     return out
 
 
-def thin_spots(data):
+def pages_problems(path, data, done):
+    """要复刻的页面列全了没有；收工时看 pagecheck.py 的结果。"""
+    if filled(data.get("pages_na")):
+        return []
+    here = os.path.dirname(os.path.abspath(path))
+    pages = os.path.join(here, "pages.json")
+    if not exists(path, "pages.json"):
+        return ["没有 pages.json：列出要照着做的参考页；真的不需要就在总表里写 pages_na 说明原因"]
+    if not done:
+        return []
+    if not exists(path, "pagecheck.json"):
+        return ["前端没验过：运行 pagecheck.py all pages.json"]
+    with open(os.path.join(here, "pagecheck.json"), encoding="utf-8") as f:
+        r = json.load(f)
+    with open(pages, "rb") as f:
+        if hashlib.sha1(f.read()).hexdigest() != r.get("pages"):
+            return ["pages.json 在前端验过之后又改了，重新跑 pagecheck.py all"]
+    out = []
+    if r.get("open") or r.get("unfinished"):
+        out.append(f"前端还有 {r.get('open')} 处差异，{r.get('unfinished')} 页没查完")
+    if min(r.get("widths") or [9999]) > 480:
+        out.append("前端没验手机宽度")
+    return out
+
+
+def thin_spots(path, data):
     """不算错，但用户点头前该知道的薄弱处。"""
     out = []
     fs = data["features"]
@@ -198,6 +224,13 @@ def thin_spots(data):
     short = [f["id"] for f in fs if len([x for x in f.get("steps") or [] if filled(x)]) < 3]
     if short:
         out.append(f"{len(short)} 条的验收步骤不到三步，可能没写出错的情况：" + "、".join(short[:10]))
+    if exists(path, "pages.json"):
+        with open(os.path.join(os.path.dirname(os.path.abspath(path)), "pages.json"), encoding="utf-8") as f:
+            spec = json.load(f)
+        out.append(f"照着做的页面 {len(spec.get('pages') or [])} 个" + "".join(
+            f"；不做 {x.get('ref')}（{x.get('why') or '没写原因'}）" for x in spec.get("skip") or []))
+    elif filled(data.get("pages_na")):
+        out.append(f"不照着做任何页面：{data['pages_na']}")
     for s in data["sites"]:
         seen = [(f.get("seen") or {}).get(s["id"]) for f in fs]
         if s.get("depth") == "deep" and "unknown" in seen:
@@ -287,7 +320,7 @@ def cmd_init(a):
 
 def cmd_check(a):
     data = load(a.ledger)
-    problems = plan_problems(a.ledger, data)
+    problems = plan_problems(a.ledger, data) + pages_problems(a.ledger, data, a.stage == "done")
     if a.stage == "done":
         problems += done_problems(a.ledger, data)
     for p in problems:
@@ -295,14 +328,14 @@ def cmd_check(a):
     print(f"{'没通过，' + str(len(problems)) + ' 处' if problems else '通过'}"
           f"（{a.stage}，{len(data['features'])} 条功能）")
     if a.stage == "plan" and not problems:
-        for t in thin_spots(data):
+        for t in thin_spots(a.ledger, data):
             print("留意：", t)
     return 1 if problems else 0
 
 
 def cmd_freeze(a):
     data = load(a.ledger)
-    problems = plan_problems(a.ledger, data)
+    problems = plan_problems(a.ledger, data) + pages_problems(a.ledger, data, False)
     if problems:
         raise LedgerError(f"plan 检查还有 {len(problems)} 处没过，不能锁定")
     old = load_lock(a.ledger)
@@ -313,7 +346,7 @@ def cmd_freeze(a):
     history = old["history"] if old else []
     entry = {"date": today(), "note": a.amend or f"首次锁定；用户原话：{a.approved}", "count": len(data["features"])}
     if not old:
-        entry["thin"] = thin_spots(data)
+        entry["thin"] = thin_spots(a.ledger, data)
     if old:
         now = {f["id"]: f for f in data["features"]}
         entry["removed"] = sorted(set(old["features"]) - set(now))
@@ -399,6 +432,14 @@ def cmd_report(a):
             continue
         n = lambda s: sum(f.get("status") == s for f in rows)
         print(f"| {area} | {sum(f in ok for f in rows)} | {n('built')} | {n('todo')} | {n('skip')} |")
+    if filled(data.get("pages_na")):
+        print(f"\n没有照着做的页面：{data['pages_na']}")
+    elif exists(a.ledger, "pagecheck.json"):
+        with open(os.path.join(os.path.dirname(os.path.abspath(a.ledger)), "pagecheck.json"), encoding="utf-8") as f:
+            r = json.load(f)
+        print(f"\n前端复刻：{r['count']} 页，{r['open']} 处差异没解决，认可的差异 {len(r['accepted'])} 处")
+        for i, why in r["accepted"].items():
+            print(f"- {i}：{why}")
     skipped = [f for f in fs if f.get("status") == "skip"]
     if skipped:
         print("\n跳过的（算在总数里，不算通过）：")
