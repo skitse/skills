@@ -14,6 +14,7 @@ skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` �
 | [pitch-deck-craft](skills/pitch-deck-craft/SKILL.md) | PPT 的视觉技巧：浅色底子上的阶梯排版、字墙、数据墙、用真实数据画图，先让人看清产品长什么样。附 python-pptx 脚本，做出来的文字在 PowerPoint 里仍可编辑。 |
 | [strategic-engineering](skills/strategic-engineering/SKILL.md) | 战略式工程：按成熟专业软件的标准设计、规划、写代码，不写“能跑就行”的玩具代码。先查专业做法（附出处），从问题归纳缺失的机制、按层建，概念完整，按十倍规模设计，用最好的引擎；全面检查有覆盖表和停止标准。 |
 | [think-first](skills/think-first/SKILL.md) | 手动入口（`/think-first`），一次用上 beyond-the-example、blind-spot、find-the-wheel：先读懂例子，再找盲区，再找轮子，开头一起交给用户定。 |
+| [wish-big](skills/wish-big/SKILL.md) | 许大愿，不藏雷：把“优化一下”换成小修小补交不了差的夸张目标，逼 AI 换一层想；做完专门排雷，如实交代做到多少、拿什么换的。 |
 
 ## 安装
 
