@@ -1,0 +1,11 @@
+{
+  "name": "skitse-skills",
+  "owner": { "name": "skitse" },
+  "plugins": [
+    {
+      "name": "skit",
+      "source": "./",
+      "description": "skitse's personal skills"
+    }
+  ]
+}
