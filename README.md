@@ -4,6 +4,7 @@ skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` �
 
 | Skill | 用途 |
 |---|---|
+| [exam-podcast](skills/exam-podcast/SKILL.md) | 把课件做成中文双人对谈的备考播客：先按考点清单写稿（可选理解、标准、速通三档密度），再用小米 MiMo 语音逐句配音，默认 1.3 倍速。 |
 | [beyond-the-example](skills/beyond-the-example/SKILL.md) | 例子只是线索：用户举例、说"参考 X"、指出一个问题时，往上抽到背后那一类和那条原则，按整类去想、去做、去修，而不是只做那个例子。 |
 | [blind-spot](skills/blind-spot/SKILL.md) | 先说盲区：用户提想法、做计划、下决定、让 AI 照某个做法直接执行时，先找出他看不见、而 AI 知道或一查就知道、会改变他决定的东西（错误前提、硬限制、领域常识、更省事的路、没算到的代价），先善意读懂，再说清楚，由他定。 |
 | [clone-business](skills/clone-business/SKILL.md) | 复刻一门生意：同时拆几家网站，合并成一张功能总表，加上自己的优势，做到前端、支付、客服、后台、运维都齐。总表由脚本检查和锁定，防漏做、防提前宣布完成。 |
