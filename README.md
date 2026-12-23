@@ -15,7 +15,7 @@ skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` �
 | [lab-playbook](skills/lab-playbook/SKILL.md) | 官方经验手册：把 Anthropic 和 OpenAI 的文章整理成按场景查的做法，新的优先，附“已经改口的老建议”对照表和查新文章的脚本。 |
 | [macos-beta-app-store-release](skills/macos-beta-app-store-release/SKILL.md) | 在 beta 版 macOS 上打包、校验、上传 iOS App Store 构建，处理只由 `BuildMachineOSBuild` 引起的 ITMS-90111。 |
 | [mt-then-fix](skills/mt-then-fix/SKILL.md) | 用机器翻译代替 AI 自己翻来去 AI 味：先跑 Google/DeepL/Argos 机翻，再对照原文按档位做最小改动（轻：只改错；中：再管学术语体和领域术语；重：改到通顺）。支持回译和多语言绕路（绕 0–3 次）。 |
-| [pitch-deck-craft](skills/pitch-deck-craft/SKILL.md) | PPT 的视觉技巧：浅色底子上的阶梯排版、字墙、数据墙、用真实数据画图，先让人看清产品长什么样。附 python-pptx 脚本，做出来的文字在 PowerPoint 里仍可编辑。 |
+| [pitch-deck-craft](skills/pitch-deck-craft/SKILL.md) | 做一份装逼、又看得出设计哲学的 PPT：最有排场的页面用来讲作者相信什么、为什么这样设计、舍掉了什么。附排版手法和 python-pptx 脚本，做出来的文字在 PowerPoint 里仍可编辑。 |
 | [strategic-engineering](skills/strategic-engineering/SKILL.md) | 战略式工程：按成熟专业软件的标准设计、规划、写代码，不写“能跑就行”的玩具代码。先查专业做法（附出处），从问题归纳缺失的机制、按层建，概念完整，按十倍规模设计，用最好的引擎；全面检查有覆盖表和停止标准。 |
 | [think-first](skills/think-first/SKILL.md) | 手动入口（`/think-first`），一次用上 beyond-the-example、blind-spot、find-the-wheel：先读懂例子，再找盲区，再找轮子，开头一起交给用户定。 |
 | [wish-big](skills/wish-big/SKILL.md) | 许大愿，不藏雷：把“优化一下”换成小修小补交不了差的夸张目标，逼 AI 换一层想；做完专门排雷，如实交代做到多少、拿什么换的。 |
