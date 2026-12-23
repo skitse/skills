@@ -13,6 +13,7 @@ skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` �
 | [find-the-wheel](skills/find-the-wheel/SKILL.md) | 动手前先找出用户的盲区、别重复造轮子：想清楚有什么是 AI 知道而用户不知道、会改变他决定的（已有成熟产品、领域常识、走不通的路、错误前提），开头就说；再上网广泛找开源项目、组件、服务和可参照的闭源产品。 |
 | [harness-unhobbling](skills/harness-unhobbling/SKILL.md) | 设计或审视 agent harness（系统提示、工具和 MCP、skill、子 agent、预算和超时）时，判断哪些结构该拆、哪些护栏该留。依据 Anthropic《Unhobbling agent harnesses》（2026-12-08），以及官方 skill-creator 和《Skill authoring best practices》里写 skill 的要求。 |
 | [lab-playbook](skills/lab-playbook/SKILL.md) | 官方经验手册：把 Anthropic 和 OpenAI 的文章整理成按场景查的做法，新的优先，附“已经改口的老建议”对照表和查新文章的脚本。 |
+| [seo-geo](skills/seo-geo/SKILL.md) | 让你做的东西被人和 AI 找到、看懂、选中：网站、新产品、开源项目、论文、科研软件都管，海外和中国大陆都管。带三个脚本：查爬虫能不能拿到内容，查仓库按别人会搜的词排第几，统计 AI 回答的抽样。 |
 | [macos-beta-app-store-release](skills/macos-beta-app-store-release/SKILL.md) | 在 beta 版 macOS 上打包、校验、上传 iOS App Store 构建，处理只由 `BuildMachineOSBuild` 引起的 ITMS-90111。 |
 | [mt-then-fix](skills/mt-then-fix/SKILL.md) | 用机器翻译代替 AI 自己翻来去 AI 味：先跑 Google/DeepL/Argos 机翻，再对照原文按档位做最小改动（轻：只改错；中：再管学术语体和领域术语；重：改到通顺）。支持回译和多语言绕路（绕 0–3 次）。 |
 | [pitch-deck-craft](skills/pitch-deck-craft/SKILL.md) | 做一份装逼、又看得出设计哲学的 PPT：最有排场的页面用来讲作者相信什么、为什么这样设计、舍掉了什么。附排版手法和 python-pptx 脚本，做出来的文字在 PowerPoint 里仍可编辑。 |
