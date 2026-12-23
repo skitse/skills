@@ -1,0 +1,404 @@
+#!/usr/bin/env python3
+"""功能总表的检查工具，只用标准库，不联网。
+
+    ledger.py init   clone/ledger.json --product 名字 --site a=https://a.com --site b=https://b.com
+    ledger.py check  clone/ledger.json --stage plan    开工前：拆全了没有
+    ledger.py freeze clone/ledger.json                 用户确认后锁定；以后条目不能删、不能改要求
+    ledger.py freeze clone/ledger.json --amend "用户说了什么、改了什么"
+    ledger.py next   clone/ledger.json                 下一条该做什么
+    ledger.py mark   clone/ledger.json F001 built --by 名字
+    ledger.py mark   clone/ledger.json F001 pass  --by 另一个名字 --proof proof/F001.png
+    ledger.py mark   clone/ledger.json F001 fail  --by 另一个名字 --note 哪里不对
+    ledger.py mark   clone/ledger.json F001 skip  --note 原因 --approved "用户的原话"
+    ledger.py check  clone/ledger.json --stage done    收工前：做全了没有
+    ledger.py report clone/ledger.json
+
+退出码：0 通过，1 没通过，2 用法或文件有错。
+它防的是漏做和提前宣布完成，防不住存心造假，所以证据仍要有人打开看。
+"""
+
+import argparse
+import datetime
+import json
+import os
+import sys
+
+AREAS = {
+    "acquisition": "官网、内容、投放、落地页",
+    "onboarding": "注册、登录、首次使用",
+    "core": "用户付钱买的那件事",
+    "account": "账户、团队、角色和权限",
+    "billing": "套餐、付款、续费、取消、退款、发票",
+    "fulfillment": "交付或履约：订单、库存、配送、商家结算、用量发放",
+    "notifications": "邮件、短信、站内信、推送",
+    "retention": "召回、推荐、会员、活动",
+    "support": "帮助中心、工单、在线客服、投诉",
+    "admin": "内部后台：查用户、改订单、审核、权限和操作记录",
+    "trust": "防滥用、风控、内容审核、安全",
+    "data": "导入、导出、删除、隐私请求",
+    "integrations": "对外 API、第三方集成、webhook",
+    "analytics": "埋点、漏斗、经营报表",
+    "operations": "部署、监控、告警、备份恢复、事故处理、状态页",
+    "legal": "条款、隐私、牌照、税务、无障碍",
+}
+PRIORITY = {"must": 0, "should": 1, "could": 2}
+SEEN = {"yes", "partial", "no", "unknown"}
+SURFACE = {"read", "blocked", "out"}
+STATUS = {"todo", "built", "pass", "skip"}
+# 锁定后不许改的字段。做的过程中只应该变 status 和它的附属记录。
+LOCKED = ("area", "feature", "priority", "ours", "steps")
+
+
+class LedgerError(Exception):
+    pass
+
+
+def filled(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def load(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        raise LedgerError(f"找不到 {path}")
+    except json.JSONDecodeError as e:
+        raise LedgerError(f"{path} 不是合法的 JSON：{e}")
+    if not isinstance(data, dict):
+        raise LedgerError("总表最外层必须是对象")
+    for key, kind in (("sites", list), ("areas", dict), ("features", list)):
+        if not isinstance(data.get(key), kind):
+            raise LedgerError(f"缺少 {key}，或类型不对")
+    for key in ("sites", "features"):
+        ids = []
+        for item in data[key]:
+            if not isinstance(item, dict) or not filled(item.get("id")):
+                raise LedgerError(f"{key} 里每一项都要有 id")
+            ids.append(item["id"])
+        dup = sorted({i for i in ids if ids.count(i) > 1})
+        if dup:
+            raise LedgerError(f"{key} 的 id 重复：{', '.join(dup)}")
+    return data
+
+
+def save(path, data):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def lock_path(path):
+    return os.path.splitext(path)[0] + ".lock.json"
+
+
+def load_lock(path):
+    p = lock_path(path)
+    if not os.path.exists(p):
+        return None
+    with open(p, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def definition(feature):
+    return {k: feature.get(k) for k in LOCKED}
+
+
+def today():
+    return datetime.date.today().isoformat()
+
+
+def plan_problems(data):
+    out = []
+    sites = [s["id"] for s in data["sites"]]
+    if not sites:
+        out.append("一个参考站都没有")
+    for s in data["sites"]:
+        surfaces = s.get("surfaces") or []
+        if not surfaces:
+            out.append(f"站点 {s['id']}：没有列出子域名和入口")
+        for x in surfaces:
+            where = x.get("url") or "（没写 url）"
+            if not filled(x.get("url")):
+                out.append(f"站点 {s['id']}：有一个入口没写 url")
+            if x.get("status") not in SURFACE:
+                out.append(f"站点 {s['id']} {where}：还没看（status 应为 read / blocked / out）")
+            elif x["status"] != "read" and not filled(x.get("note")):
+                out.append(f"站点 {s['id']} {where}：标了 {x['status']} 但没写原因")
+
+    used = {f.get("area") for f in data["features"]}
+    for area, label in AREAS.items():
+        entry = data["areas"].get(area) or {}
+        if area not in used and not filled(entry.get("na")):
+            out.append(f"业务块 {area}（{label}）：没有功能，也没写为什么不需要")
+    known = set(AREAS) | set(data["areas"])
+
+    for f in data["features"]:
+        i = f["id"]
+        if f.get("area") not in known:
+            out.append(f"{i}：area {f.get('area')!r} 不在业务块清单里")
+        if not filled(f.get("feature")):
+            out.append(f"{i}：没写功能是什么")
+        if f.get("priority") not in PRIORITY:
+            out.append(f"{i}：priority 应为 must / should / could")
+        seen = f.get("seen") or {}
+        for s in sites:
+            if seen.get(s) not in SEEN:
+                out.append(f"{i}：没写站点 {s} 有没有（yes / partial / no / unknown）")
+        if any(v in ("yes", "partial") for v in seen.values()) and not f.get("evidence"):
+            out.append(f"{i}：说别家有，但没有证据链接")
+        if not filled(f.get("ours")):
+            out.append(f"{i}：没写我们做成什么样")
+        if not filled(f.get("why")):
+            out.append(f"{i}：没写为什么选这个做法")
+        if not [x for x in (f.get("steps") or []) if filled(x)]:
+            out.append(f"{i}：没写验收步骤")
+        if f.get("status") not in STATUS:
+            out.append(f"{i}：status 应为 todo / built / pass / skip")
+    if not data["features"]:
+        out.append("功能总表是空的")
+    return out
+
+
+def lock_problems(path, data):
+    lock = load_lock(path)
+    if lock is None:
+        return ["总表还没锁定：先过 plan 检查，用户确认后运行 freeze"]
+    out = []
+    now = {f["id"]: f for f in data["features"]}
+    for i, old in lock["features"].items():
+        if i not in now:
+            out.append(f"{i}：锁定后被删掉了")
+            continue
+        changed = [k for k in LOCKED if definition(now[i])[k] != old.get(k)]
+        if changed:
+            out.append(f"{i}：锁定后改了要求（{', '.join(changed)}）")
+    for i in now:
+        if i not in lock["features"]:
+            out.append(f"{i}：锁定后新加的，要用 freeze --amend 记一笔")
+    return out
+
+
+def feature_done_problem(path, f):
+    """一条功能还差什么；没有就返回 None。"""
+    status = f.get("status")
+    if status == "skip":
+        if not filled(f.get("approved")):
+            return "跳过了，但没有用户同意的原话"
+        return None if filled(f.get("note")) else "跳过了，但没写原因"
+    if status == "built":
+        return "写完了，还没验收"
+    if status != "pass":
+        return "没做"
+    if not filled(f.get("built_by")) or not filled(f.get("verified_by")):
+        return "通过了，但没记是谁做的、谁验的"
+    if f["built_by"] == f["verified_by"]:
+        return "做的人和验的人是同一个"
+    return proof_problem(path, f.get("proof"))
+
+
+def proof_problem(path, proof):
+    if not filled(proof):
+        return "没有证据文件"
+    full = os.path.join(os.path.dirname(os.path.abspath(path)), proof)
+    if not os.path.isfile(full) or os.path.getsize(full) == 0:
+        return f"证据文件不存在或是空的：{proof}"
+    return None
+
+
+def done_problems(path, data):
+    out = lock_problems(path, data)
+    for f in data["features"]:
+        p = feature_done_problem(path, f)
+        if p:
+            out.append(f"{f['id']}（{f.get('priority')}）{f.get('feature')}：{p}")
+    return out
+
+
+def cmd_init(a):
+    if os.path.exists(a.ledger):
+        raise LedgerError(f"{a.ledger} 已经存在，不覆盖")
+    sites = []
+    for s in a.site:
+        sid, sep, url = s.partition("=")
+        if not sep or not sid or not url:
+            raise LedgerError(f"--site 要写成 id=网址：{s}")
+        sites.append({"id": sid, "url": url,
+                      "surfaces": [{"url": url, "status": "", "note": ""}]})
+    data = {
+        "product": a.product,
+        "sites": sites,
+        "areas": {k: {"label": v, "na": ""} for k, v in AREAS.items()},
+        "features": [],
+    }
+    os.makedirs(os.path.dirname(os.path.abspath(a.ledger)), exist_ok=True)
+    save(a.ledger, data)
+    print(f"已建 {a.ledger}：{len(sites)} 个站，{len(AREAS)} 个业务块")
+    return 0
+
+
+def cmd_check(a):
+    data = load(a.ledger)
+    problems = plan_problems(data)
+    if a.stage == "done":
+        problems += done_problems(a.ledger, data)
+    for p in problems:
+        print("✗", p)
+    print(f"{'没通过，' + str(len(problems)) + ' 处' if problems else '通过'}"
+          f"（{a.stage}，{len(data['features'])} 条功能）")
+    return 1 if problems else 0
+
+
+def cmd_freeze(a):
+    data = load(a.ledger)
+    problems = plan_problems(data)
+    if problems:
+        raise LedgerError(f"plan 检查还有 {len(problems)} 处没过，不能锁定")
+    old = load_lock(a.ledger)
+    if old and not filled(a.amend):
+        raise LedgerError("已经锁定过；要改就用 --amend 写明用户同意了什么")
+    history = old["history"] if old else []
+    entry = {"date": today(), "note": a.amend or "首次锁定", "count": len(data["features"])}
+    if old:
+        now = {f["id"]: f for f in data["features"]}
+        entry["removed"] = sorted(set(old["features"]) - set(now))
+        entry["added"] = sorted(set(now) - set(old["features"]))
+        entry["changed"] = sorted(i for i in now if i in old["features"]
+                                  and definition(now[i]) != old["features"][i])
+        # 要求变了，旧的验收就不算数
+        for i in entry["changed"]:
+            if now[i]["status"] == "pass":
+                now[i]["status"] = "built"
+        save(a.ledger, data)
+    history.append(entry)
+    save(lock_path(a.ledger), {
+        "history": history,
+        "features": {f["id"]: definition(f) for f in data["features"]},
+    })
+    print(f"已锁定 {len(data['features'])} 条")
+    return 0
+
+
+def cmd_mark(a):
+    data = load(a.ledger)
+    f = next((x for x in data["features"] if x["id"] == a.id), None)
+    if f is None:
+        raise LedgerError(f"没有 {a.id}")
+    if load_lock(a.ledger) is None:
+        raise LedgerError("总表还没锁定，先 freeze")
+    if a.status == "skip":
+        if not filled(a.note) or not filled(a.approved):
+            raise LedgerError("skip 要写 --note 原因 和 --approved 用户的原话")
+        f.update(status="skip", note=a.note, approved=a.approved)
+    else:
+        if not filled(a.by):
+            raise LedgerError("要写 --by 是谁")
+        if a.status == "built":
+            f.update(status="built", built_by=a.by)
+            for k in ("verified_by", "proof", "approved"):
+                f.pop(k, None)
+        else:
+            if f.get("status") not in ("built", "pass"):
+                raise LedgerError(f"{a.id} 还没标 built，不能验收")
+            if a.by == f.get("built_by"):
+                raise LedgerError("做的人不能验自己的")
+            if a.status == "pass":
+                bad = proof_problem(a.ledger, a.proof)
+                if bad:
+                    raise LedgerError(bad)
+                f.update(status="pass", verified_by=a.by, proof=a.proof)
+            else:
+                if not filled(a.note):
+                    raise LedgerError("fail 要写 --note 哪里不对")
+                f.update(status="todo")
+                f.pop("proof", None)
+        if filled(a.note):
+            f["note"] = a.note
+    save(a.ledger, data)
+    print(f"{a.id} → {f['status']}")
+    return 0
+
+
+def cmd_next(a):
+    data = load(a.ledger)
+    todo = [f for f in data["features"] if f.get("status") == "todo"]
+    if not todo:
+        built = sum(f.get("status") == "built" for f in data["features"])
+        print(f"没有待做的；还有 {built} 条等验收" if built else "没有待做的")
+        return 0
+    f = min(todo, key=lambda x: PRIORITY.get(x.get("priority"), 9))
+    print(json.dumps(f, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_report(a):
+    data = load(a.ledger)
+    fs = data["features"]
+    ok = [f for f in fs if f.get("status") == "pass" and not feature_done_problem(a.ledger, f)]
+    print(f"# {data.get('product') or '未命名'}：{len(ok)}/{len(fs)} 条验收通过\n")
+    print("| 业务块 | 通过 | 等验收 | 没做 | 跳过 |\n|---|---|---|---|---|")
+    for area in list(AREAS) + sorted(set(data["areas"]) - set(AREAS)):
+        rows = [f for f in fs if f.get("area") == area]
+        if not rows:
+            print(f"| {area} | 不需要：{(data['areas'].get(area) or {}).get('na') or '没写原因'} | | | |")
+            continue
+        n = lambda s: sum(f.get("status") == s for f in rows)
+        print(f"| {area} | {sum(f in ok for f in rows)} | {n('built')} | {n('todo')} | {n('skip')} |")
+    skipped = [f for f in fs if f.get("status") == "skip"]
+    if skipped:
+        print("\n跳过的（算在总数里，不算通过）：")
+        for f in skipped:
+            print(f"- {f['id']} {f.get('feature')}：{f.get('note')}；用户原话：{f.get('approved') or '没有'}")
+    unknown = [(f["id"], s) for f in fs for s, v in (f.get("seen") or {}).items() if v == "unknown"]
+    if unknown:
+        print(f"\n没查清别家有没有的：{len(unknown)} 处（" +
+              "、".join(f"{i}@{s}" for i, s in unknown[:10]) + ("…" if len(unknown) > 10 else "") + "）")
+    unread = [(s["id"], x) for s in data["sites"] for x in s.get("surfaces") or [] if x.get("status") != "read"]
+    if unread:
+        print("\n没看的入口：")
+        for sid, x in unread:
+            print(f"- {sid} {x.get('url')}：{x.get('note') or '没写原因'}")
+    lock = load_lock(a.ledger)
+    if lock and len(lock["history"]) > 1:
+        print("\n锁定后改过：")
+        for h in lock["history"][1:]:
+            print(f"- {h['date']} {h['note']}（加 {len(h['added'])}，删 {len(h['removed'])}，改 {len(h['changed'])}）")
+    return 0
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="功能总表：拆全、锁定、验收")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def add(name, fn):
+        s = sub.add_parser(name)
+        s.add_argument("ledger")
+        s.set_defaults(fn=fn)
+        return s
+
+    s = add("init", cmd_init)
+    s.add_argument("--product", default="")
+    s.add_argument("--site", action="append", default=[])
+    s = add("check", cmd_check)
+    s.add_argument("--stage", choices=("plan", "done"), required=True)
+    s = add("freeze", cmd_freeze)
+    s.add_argument("--amend", default="")
+    s = add("mark", cmd_mark)
+    s.add_argument("id")
+    s.add_argument("status", choices=("built", "pass", "fail", "skip"))
+    for o in ("--by", "--proof", "--note", "--approved"):
+        s.add_argument(o, default="")
+    add("next", cmd_next)
+    add("report", cmd_report)
+    a = p.parse_args(argv)
+    try:
+        return a.fn(a)
+    except LedgerError as e:
+        print("错误：", e, file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
