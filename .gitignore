@@ -1,2 +1,3 @@
 .DS_Store
 /skills/lab-playbook/originals/
+__pycache__/
