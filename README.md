@@ -20,7 +20,7 @@ skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` �
 | [pitch-deck-craft](skills/pitch-deck-craft/SKILL.md) | 做一份装逼、又看得出设计哲学的 PPT：最有排场的页面用来讲作者相信什么、为什么这样设计、舍掉了什么。附排版手法和 python-pptx 脚本，做出来的文字在 PowerPoint 里仍可编辑。 |
 | [strategic-engineering](skills/strategic-engineering/SKILL.md) | 战略式工程：按成熟专业软件的标准设计、规划、写代码，不写“能跑就行”的玩具代码。先查专业做法（附出处），从问题归纳缺失的机制、按层建，概念完整，按十倍规模设计，用最好的引擎；全面检查有覆盖表和停止标准。 |
 | [think-first](skills/think-first/SKILL.md) | 手动入口（`/think-first`），一次用上 beyond-the-example、blind-spot、find-the-wheel：先读懂例子，再找盲区，再找轮子，开头一起交给用户定。 |
-| [wish-big](skills/wish-big/SKILL.md) | 许大愿，不藏雷：给 AI 提夸张到过分的要求（快 100 倍、删一半代码还什么都不坏），原样当真去做；做完专门排雷，如实交代做到多少、拿什么换的。 |
+| [megacooking](skills/megacooking/SKILL.md) | 开大火：先许过分的愿望，立清单，群起子 agent，清单没清完不收工；最后用 full-count 对数、排雷，如实交代做到多少。很费用量。 |
 
 ## 安装
 
