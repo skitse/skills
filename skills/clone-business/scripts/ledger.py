@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """功能总表的检查工具，只用标准库，不联网。
 
+    ledger.py options                                  让用户勾选的清单（写进 clone/scope.json）
     ledger.py init   clone/ledger.json --product 名字 --site a=https://a.com --site b=https://b.com
     ledger.py check  clone/ledger.json --stage plan    开工前：拆全了没有
     ledger.py freeze clone/ledger.json --approved "用户的原话"   锁定；以后条目不能删、不能改要求
@@ -43,6 +44,37 @@ AREAS = {
     "operations": "部署、监控、告警、备份恢复、事故处理、状态页",
     "legal": "条款、隐私、牌照、税务、无障碍",
 }
+MODES = {"full": "完完全全克隆", "merge": "合并几家，做自己的", "functions": "只要功能和流程，外观自己定"}
+# 给用户勾选的项，四组，每组不超过 4 个，正好能分四个多选问题。
+SCOPE = {
+    "前端看得见的": {
+        "pages": "全部页面和每页的所有区块",
+        "visual": "视觉细节：字体、颜色、间距、图标、三种屏宽",
+        "motion": "所有动效：入场、滚动、悬停、转场、加载、数字滚动、canvas/WebGL/视频",
+        "interactions": "所有功能和交互：表单校验、弹窗、菜单、筛选、搜索、拖拽、快捷键",
+    },
+    "容易被漏的前端": {
+        "states": "空、加载、出错、无权限、到上限这些状态",
+        "loggedin": "登录以后的所有页面",
+        "i18n": "多语言、深色模式",
+        "clients": "App、浏览器插件、小程序、桌面端",
+    },
+    "后端": {
+        "integrations": "连接的所有外部网站和服务：登录、支付、邮件、地图、统计、客服挂件、CDN、子域名",
+        "backend": "服务端功能和数据",
+        "billing": "付款、续费、取消、退款、发票",
+        "notifications": "邮件、短信、站内信、推送",
+    },
+    "开门做生意": {
+        "admin": "内部后台",
+        "support": "帮助中心、工单、在线客服",
+        "operations": "部署、监控、备份、状态页",
+        "seo": "搜索收录、分享卡片、无障碍、加载速度",
+    },
+}
+OPTIONS = {k: v for group in SCOPE.values() for k, v in group.items()}
+# pagecheck.py 会数、会比的项，不用另列清单。
+COUNTED = {"pages"}
 PRIORITY = {"must": 0, "should": 1, "could": 2}
 SEEN = {"yes", "partial", "no", "unknown"}
 SURFACE = {"read", "blocked", "out"}
@@ -116,6 +148,76 @@ def today():
 def exists(path, name):
     full = os.path.join(os.path.dirname(os.path.abspath(path)), name)
     return os.path.isfile(full) and os.path.getsize(full) > 0
+
+
+def read_json(path, name):
+    """总表旁边的文件；没有就返回空的。"""
+    if not exists(path, name):
+        return {}
+    with open(os.path.join(os.path.dirname(os.path.abspath(path)), name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def scope_items(path, key):
+    """scope/<项>.jsonl：这一项底下一条条的东西。"""
+    name = f"scope/{key}.jsonl"
+    if not exists(path, name):
+        return []
+    with open(os.path.join(os.path.dirname(os.path.abspath(path)), name), encoding="utf-8") as f:
+        try:
+            rows = [json.loads(line) for line in f if line.strip()]
+        except json.JSONDecodeError as e:
+            raise LedgerError(f"{name} 有一行不是合法的 JSON：{e}")
+    if not all(isinstance(r, dict) for r in rows):
+        raise LedgerError(f"{name} 每行都要是一个对象")
+    return rows
+
+
+def picked(path):
+    return [k for k in read_json(path, "scope.json").get("picked") or [] if k in OPTIONS]
+
+
+def scope_problems(path, data, done):
+    """用户勾了什么；勾了的每一项有没有列细、做没做完。"""
+    scope = read_json(path, "scope.json")
+    if not scope:
+        return ["还没让用户勾选要复刻什么：问完写进 scope.json（清单见 ledger.py options）"]
+    out = []
+    if scope.get("mode") not in MODES:
+        out.append("scope.json 的 mode 应为 full / merge / functions")
+    if not filled(scope.get("answer")):
+        out.append("scope.json 没写 answer（用户勾选时的原话）")
+    unknown = sorted(set(scope.get("picked") or []) - set(OPTIONS))
+    if unknown:
+        out.append("scope.json 里有不认识的项：" + "、".join(unknown))
+    if scope.get("mode") == "full" and not picked(path):
+        out.append("说要完完全全克隆，却一项都没勾")
+    for key in picked(path):
+        if key in COUNTED:
+            if filled(data.get("pages_na")):
+                out.append(f"用户勾了 {key}，总表却写了 pages_na")
+            continue
+        rows = scope_items(path, key)
+        if not rows:
+            out.append(f"用户勾了 {key}（{OPTIONS[key]}），但 scope/{key}.jsonl 里一条都没列")
+        for n, r in enumerate(rows, 1):
+            at = f"scope/{key}.jsonl 第 {n} 条"
+            if not filled(r.get("what")) or not filled(r.get("where")):
+                out.append(f"{at}：要写 what（是什么）和 where（参考站哪里看到的）")
+            elif not done:
+                continue
+            elif r.get("skip"):
+                if not filled(r.get("approved")):
+                    out.append(f"{at} {r['what']}：跳过了，但没有用户同意的原话")
+            elif proof_problem(path, r.get("proof")):
+                out.append(f"{at} {r['what']}：{proof_problem(path, r.get('proof'))}")
+            elif not filled(r.get("by")) or not filled(r.get("verified_by")) or r["by"] == r["verified_by"]:
+                out.append(f"{at} {r['what']}：要记 by 和 verified_by，且不能是同一个")
+    return out
+
+
+def scope_lock(path):
+    return {k: [r.get("what") for r in scope_items(path, k)] for k in picked(path)}
 
 
 def plan_problems(path, data):
@@ -193,6 +295,12 @@ def pages_problems(path, data, done):
     pages = os.path.join(here, "pages.json")
     if not exists(path, "pages.json"):
         return ["没有 pages.json：列出要照着做的参考页；真的不需要就在总表里写 pages_na 说明原因"]
+    sha = lambda name: hashlib.sha1(open(os.path.join(here, name), "rb").read()).hexdigest()
+    if not read_json(path, "pages.json").get("pages"):
+        return ["pages.json 里一个页面都没有"]
+    parts = read_json(path, "parts.json")
+    if not parts or not exists(path, "parts.jsonl") or parts.get("pages") != sha("pages.json") or parts.get("parts") != sha("parts.jsonl"):
+        return ["前端一共多少项还没数，或数完又改了：运行 pagecheck.py parts pages.json（重数加 --again）"]
     if not done:
         return []
     if not exists(path, "pagecheck.json"):
@@ -207,6 +315,15 @@ def pages_problems(path, data, done):
         out.append(f"前端还有 {r.get('open')} 处差异，{r.get('unfinished')} 页没查完")
     if min(r.get("widths") or [9999]) > 480:
         out.append("前端没验手机宽度")
+    b = read_json(path, "built.json")
+    if not b:
+        return out + ["只比过样本，没数过成品：运行 pagecheck.py built pages.json"]
+    if b.get("parts") != parts["parts"] or not exists(path, "front.jsonl") or b.get("results") != sha("front.jsonl"):
+        return out + ["成品前端数过之后清单或记录又改了，重新跑 pagecheck.py built"]
+    if b.get("open") or b.get("unfinished"):
+        out.append(f"成品前端该做 {b.get('total')} 项，还有 {b.get('open')} 处没对上，{b.get('unfinished')} 页没查完")
+    if min(b.get("widths") or [9999]) > 480:
+        out.append("成品前端没验手机宽度")
     return out
 
 
@@ -214,6 +331,13 @@ def thin_spots(path, data):
     """不算错，但用户点头前该知道的薄弱处。"""
     out = []
     fs = data["features"]
+    scope = read_json(path, "scope.json")
+    if scope:
+        out.append(f"用户选的是：{MODES.get(scope.get('mode'))}；勾了 " + ("、".join(
+            f"{k} {len(scope_items(path, k))} 条" if k not in COUNTED else k for k in picked(path)) or "（没勾）"))
+        left = [OPTIONS[k] for k in OPTIONS if k not in picked(path)]
+        if left:
+            out.append(f"没勾的 {len(left)} 项：" + "；".join(left))
     na = [f"{k}（{(data['areas'][k] or {}).get('na')}）" for k in AREAS
           if k in data["areas"] and not any(f.get("area") == k for f in fs)]
     if na:
@@ -229,6 +353,7 @@ def thin_spots(path, data):
             spec = json.load(f)
         out.append(f"照着做的页面 {len(spec.get('pages') or [])} 个" + "".join(
             f"；不做 {x.get('ref')}（{x.get('why') or '没写原因'}）" for x in spec.get("skip") or []))
+        out.append(f"成品前端要做全的一共 {read_json(path, 'parts.json').get('total')} 项，清单在 parts.jsonl")
     elif filled(data.get("pages_na")):
         out.append(f"不照着做任何页面：{data['pages_na']}")
     for s in data["sites"]:
@@ -253,6 +378,14 @@ def lock_problems(path, data):
         changed = [k for k in LOCKED if definition(now[i])[k] != old.get(k)]
         if changed:
             out.append(f"{i}：锁定后改了要求（{', '.join(changed)}）")
+    have = scope_lock(path)
+    for key, whats in (lock.get("scope") or {}).items():
+        if key not in have:
+            out.append(f"勾选项 {key}：锁定后被去掉了")
+            continue
+        gone = [w for w in whats if w not in have[key]]
+        if gone:
+            out.append(f"scope/{key}.jsonl：锁定后少了 {len(gone)} 条（{'、'.join(map(str, gone[:5]))}）")
     for i in now:
         if i not in lock["features"]:
             out.append(f"{i}：锁定后新加的，要用 freeze --amend 记一笔")
@@ -318,9 +451,19 @@ def cmd_init(a):
     return 0
 
 
+def cmd_options(a):
+    print("模式（单选）：" + "；".join(f"{k}={v}" for k, v in MODES.items()))
+    for group, items in SCOPE.items():
+        print(f"\n{group}（多选）")
+        for k, v in items.items():
+            print(f"  {k}：{v}")
+    return 0
+
+
 def cmd_check(a):
     data = load(a.ledger)
-    problems = plan_problems(a.ledger, data) + pages_problems(a.ledger, data, a.stage == "done")
+    problems = (plan_problems(a.ledger, data) + pages_problems(a.ledger, data, a.stage == "done")
+                + scope_problems(a.ledger, data, a.stage == "done"))
     if a.stage == "done":
         problems += done_problems(a.ledger, data)
     for p in problems:
@@ -335,7 +478,8 @@ def cmd_check(a):
 
 def cmd_freeze(a):
     data = load(a.ledger)
-    problems = plan_problems(a.ledger, data) + pages_problems(a.ledger, data, False)
+    problems = (plan_problems(a.ledger, data) + pages_problems(a.ledger, data, False)
+                + scope_problems(a.ledger, data, False))
     if problems:
         raise LedgerError(f"plan 检查还有 {len(problems)} 处没过，不能锁定")
     old = load_lock(a.ledger)
@@ -362,6 +506,7 @@ def cmd_freeze(a):
     save(lock_path(a.ledger), {
         "history": history,
         "features": {f["id"]: definition(f) for f in data["features"]},
+        "scope": scope_lock(a.ledger),
     })
     print(f"已锁定 {len(data['features'])} 条")
     return 0
@@ -432,6 +577,14 @@ def cmd_report(a):
             continue
         n = lambda s: sum(f.get("status") == s for f in rows)
         print(f"| {area} | {sum(f in ok for f in rows)} | {n('built')} | {n('todo')} | {n('skip')} |")
+    scope = read_json(a.ledger, "scope.json")
+    if scope:
+        print(f"\n用户选的是：{MODES.get(scope.get('mode'))}")
+        for k, label in OPTIONS.items():
+            rows = scope_items(a.ledger, k)
+            state = "没勾" if k not in picked(a.ledger) else "见前端对数" if k in COUNTED else \
+                f"{sum(bool(r.get('verified_by')) for r in rows)}/{len(rows)} 条验过"
+            print(f"- {label}：{state}")
     if filled(data.get("pages_na")):
         print(f"\n没有照着做的页面：{data['pages_na']}")
     elif exists(a.ledger, "pagecheck.json"):
@@ -440,6 +593,13 @@ def cmd_report(a):
         print(f"\n前端复刻：{r['count']} 页，{r['open']} 处差异没解决，认可的差异 {len(r['accepted'])} 处")
         for i, why in r["accepted"].items():
             print(f"- {i}：{why}")
+        b = read_json(a.ledger, "built.json")
+        if b:
+            print(f"\n成品前端：该做 {b['total']} 项，用户同意跳过 {len(b['skipped'])} 项，没对上 {b['open']} 处")
+            for x in b["skipped"] + b["told"] + [f"{i}：{why}" for i, why in b["accepted"].items()]:
+                print(f"- {x}")
+        else:
+            print("\n成品前端还没数过")
     skipped = [f for f in fs if f.get("status") == "skip"]
     if skipped:
         print("\n跳过的（算在总数里，不算通过）：")
@@ -474,6 +634,7 @@ def main(argv=None):
         s.set_defaults(fn=fn)
         return s
 
+    sub.add_parser("options").set_defaults(fn=cmd_options)
     s = add("init", cmd_init)
     s.add_argument("--product", default="")
     s.add_argument("--site", action="append", default=[])

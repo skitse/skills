@@ -21,6 +21,13 @@
 - 连点两次、刷新、后退、断网、两个窗口同时操作。
 - 手机、只用键盘、很长的内容、没有内容。
 - 对成品的每种页面跑 `pagecheck.py solo`，控制台没有报错，没有假按钮和占位文字。样本的 `pagecheck.py all` 由验收方重跑一遍，不看写的人贴的结果。
+- 成品前端由验收方重跑 `pagecheck.py built`，再抽几项打开看。抽哪几项由程序定，有一项糊弄，就把同类的一起退回去：
+
+```bash
+python3 <full-count 目录>/scripts/tally.py draw clone/front.json clone/front.jsonl
+```
+
+`note` 里写的理由也逐条看，说不通的算没做。
 
 ## 和参考站比
 

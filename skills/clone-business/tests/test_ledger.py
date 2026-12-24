@@ -30,13 +30,31 @@ class LedgerTest(unittest.TestCase):
         for k in d["areas"]:
             d["areas"][k]["na"] = "" if k == "core" else "测试里不需要"
         d["features"] = [self.feature("F001", "could"), self.feature("F002", "must")]
-        (self.dir / "pages.json").write_text("{}")
+        (self.dir / "pages.json").write_text('{"pages": [{"ref": "https://a.test"}]}')
+        self.counted()
         self.checked()
+        self.scope("merge", [])
         self.write(d)
+
+    def scope(self, mode, picked, **rows):
+        (self.dir / "scope.json").write_text(json.dumps({"mode": mode, "picked": picked, "answer": "就这些"}))
+        (self.dir / "scope").mkdir(exist_ok=True)
+        for k, items in rows.items():
+            (self.dir / "scope" / f"{k}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in items))
 
     def checked(self, **kw):
         r = {"pages": hashlib.sha1((self.dir / "pages.json").read_bytes()).hexdigest(), "count": 1, "open": 0, "unfinished": 0, "accepted": {}, "widths": [1440, 390]}
         (self.dir / "pagecheck.json").write_text(json.dumps({**r, **kw}))
+
+    def sha(self, name):
+        return hashlib.sha1((self.dir / name).read_bytes()).hexdigest()
+
+    def counted(self, **kw):
+        (self.dir / "parts.jsonl").write_text('{"id": "x"}\n')
+        (self.dir / "front.jsonl").write_text('{"id": "x", "out": "y"}\n')
+        (self.dir / "parts.json").write_text(json.dumps({"pages": self.sha("pages.json"), "parts": self.sha("parts.jsonl"), "total": 9}))
+        b = {"parts": self.sha("parts.jsonl"), "results": self.sha("front.jsonl"), "total": 9, "open": 0, "unfinished": 0, "skipped": [], "told": [], "accepted": {}, "widths": [390]}
+        (self.dir / "built.json").write_text(json.dumps({**b, **kw}))
 
     def feature(self, i, priority):
         return {"id": i, "area": "core", "feature": "做一件事", "priority": priority,
@@ -98,6 +116,59 @@ class LedgerTest(unittest.TestCase):
                 self.assertIn(text, self.out.getvalue())
                 self.assertEqual(self.run_("freeze", "--approved", "可以"), 2)
 
+    def test_options_fit_the_question_dialog(self):
+        self.assertLessEqual(len(L.SCOPE), 4)
+        self.assertTrue(all(2 <= len(g) <= 4 for g in L.SCOPE.values()))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(L.main(["options"]), 0)
+        self.assertIn("motion", out.getvalue())
+
+    def test_scope_must_be_asked_and_itemised(self):
+        def plan():
+            return self.run_("check", "--stage", "plan"), self.out.getvalue()
+        (self.dir / "scope.json").unlink()
+        self.assertIn("还没让用户勾选", plan()[1])
+        self.scope("full", [])
+        self.assertIn("一项都没勾", plan()[1])
+        self.scope("full", ["pages", "motion"])
+        self.assertIn("一条都没列", plan()[1])
+        self.scope("full", ["motion"], motion=[{"what": "首屏标题逐字出现"}])
+        self.assertIn("where", plan()[1])
+        self.scope("full", ["motion", "nope"], motion=[{"what": "a", "where": "https://a.test"}])
+        self.assertIn("不认识的项", plan()[1])
+        self.scope("full", ["pages", "motion"], motion=[{"what": "a", "where": "https://a.test"}])
+        code, text = plan()
+        self.assertEqual(code, 0)
+        self.assertIn("motion 1 条", text)
+        self.assertIn("没勾的 14 项", text)
+
+    def test_scope_is_locked_and_needs_proof(self):
+        a, b = ({"what": w, "where": "https://a.test"} for w in ("淡入", "视差"))
+        self.scope("full", ["motion"], motion=[a, b])
+        self.assertEqual(self.run_("freeze", "--approved", "可以"), 0)
+        self.finish("F001")
+        self.finish("F002")
+        self.run_("check", "--stage", "done")
+        self.assertIn("淡入：没有证据文件", self.out.getvalue())
+        ok = {"proof": "p.txt", "by": "做的", "verified_by": "验的"}
+        self.scope("full", ["motion"], motion=[{**a, **ok}, {**b, **ok, "verified_by": "做的"}])
+        self.run_("check", "--stage", "done")
+        self.assertIn("不能是同一个", self.out.getvalue())
+        self.scope("full", ["motion"], motion=[{**a, **ok}])
+        self.run_("check", "--stage", "done")
+        self.assertIn("锁定后少了 1 条（视差）", self.out.getvalue())
+        self.scope("full", [])
+        self.run_("check", "--stage", "done")
+        self.assertIn("锁定后被去掉了", self.out.getvalue())
+        self.scope("full", ["motion"], motion=[{**a, **ok}, {**b, "skip": True}])
+        self.run_("check", "--stage", "done")
+        self.assertIn("没有用户同意的原话", self.out.getvalue())
+        self.scope("full", ["motion"], motion=[{**a, **ok}, {**b, "skip": True, "approved": "不要视差"}])
+        self.assertEqual(self.run_("check", "--stage", "done"), 0)
+        self.assertEqual(self.run_("report"), 0)
+        self.assertIn("1/2 条验过", self.out.getvalue())
+
     def test_first_freeze_needs_user_words(self):
         self.assertEqual(self.run_("freeze"), 2)
         self.assertEqual(self.run_("freeze", "--approved", "就按这个做"), 0)
@@ -107,6 +178,7 @@ class LedgerTest(unittest.TestCase):
     def test_thin_plan_is_shown(self):
         self.edit(lambda d: d["features"].pop())
         (self.dir / "pages.json").write_text('{"pages": [{}], "skip": [{"ref": "/blog", "why": "不做博客"}]}')
+        self.counted()
         self.assertEqual(self.run_("check", "--stage", "plan"), 0)
         out = self.out.getvalue()
         for text in ("15 个业务块整块不做", "可能还没拆开：core", "不到三步", "b 一条都没用上", "照着做的页面 1 个；不做 /blog（不做博客）"):
@@ -121,7 +193,24 @@ class LedgerTest(unittest.TestCase):
             self.assertEqual(self.run_("check", "--stage", "done"), 1)
             self.assertIn(text, self.out.getvalue())
         self.checked()
+        self.counted(open=4)
+        self.assertEqual(self.run_("check", "--stage", "done"), 1)
+        self.assertIn("该做 9 项，还有 4 处", self.out.getvalue())
+        self.counted()
+        with open(self.dir / "front.jsonl", "a") as f:
+            f.write("\n")
+        self.assertEqual(self.run_("check", "--stage", "done"), 1)
+        self.assertIn("记录又改了", self.out.getvalue())
+        (self.dir / "built.json").unlink()
+        self.assertEqual(self.run_("check", "--stage", "done"), 1)
+        self.assertIn("没数过成品", self.out.getvalue())
         (self.dir / "pages.json").write_text('{"pages": []}')
+        self.assertEqual(self.run_("check", "--stage", "plan"), 1)
+        self.assertIn("一个页面都没有", self.out.getvalue())
+        (self.dir / "pages.json").write_text('{"pages": [{}]}')
+        self.assertEqual(self.run_("check", "--stage", "plan"), 1)
+        self.assertIn("还没数", self.out.getvalue())
+        self.counted()
         self.run_("check", "--stage", "done")
         self.assertIn("又改了", self.out.getvalue())
         (self.dir / "pages.json").unlink()

@@ -7,7 +7,7 @@ skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` �
 | [exam-podcast](skills/exam-podcast/SKILL.md) | 把课件做成中文双人对谈的备考播客：先按考点清单写稿（可选理解、标准、速通三档密度），再用小米 MiMo 语音逐句配音，默认 1.3 倍速。 |
 | [beyond-the-example](skills/beyond-the-example/SKILL.md) | 例子只是线索：用户举例、说"参考 X"、指出一个问题时，往上抽到背后那一类和那条原则，按整类去想、去做、去修，而不是只做那个例子。 |
 | [blind-spot](skills/blind-spot/SKILL.md) | 先说盲区：用户提想法、做计划、下决定、让 AI 照某个做法直接执行时，先找出他看不见、而 AI 知道或一查就知道、会改变他决定的东西（错误前提、硬限制、领域常识、更省事的路、没算到的代价），先善意读懂，再说清楚，由他定。 |
-| [clone-business](skills/clone-business/SKILL.md) | 复刻一门生意：同时拆几家网站，合并成一张功能总表，加上自己的优势，做到前端、支付、客服、后台、运维都齐。总表由脚本检查和锁定，防漏做、防提前宣布完成。 |
+| [clone-business](skills/clone-business/SKILL.md) | 复刻一门生意：同时拆几家网站，合并成一张功能总表，加上自己的优势，做到前端、支付、客服、后台、运维都齐。开工前先问是不是要完完全全克隆，动效、交互、对接的服务等 16 项由你勾选，勾了的逐条列、逐条验。总表由脚本检查和锁定，防漏做、防提前宣布完成。 |
 | [deliver-data-package](skills/deliver-data-package/SKILL.md) | 毕设里给导师出“公司交付式数据包”的规格与检查清单：一个分析一个编号文件夹，里面是能直接进 R 的 TSV、一张基础图和说明；旧图并入、上一版保留、先登记台账再发。 |
 | [distill-skill](skills/distill-skill/SKILL.md) | 博采众长做 skill：广泛收集、通读原文、拆成一条条做法，选新弃旧后合成一个自己的。也负责更新已有的 skill：`upstream.py` 查每个出处变了什么；每次把方法本身的教训记下来，攒够再改自己。 |
 | [find-the-wheel](skills/find-the-wheel/SKILL.md) | 动手前先找出用户的盲区、别重复造轮子：想清楚有什么是 AI 知道而用户不知道、会改变他决定的（已有成熟产品、领域常识、走不通的路、错误前提），开头就说；再上网广泛找开源项目、组件、服务和可参照的闭源产品。 |
@@ -20,7 +20,7 @@ skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` �
 | [pitch-deck-craft](skills/pitch-deck-craft/SKILL.md) | 做一份装逼、又看得出设计哲学的 PPT：最有排场的页面用来讲作者相信什么、为什么这样设计、舍掉了什么。附排版手法和 python-pptx 脚本，做出来的文字在 PowerPoint 里仍可编辑。 |
 | [strategic-engineering](skills/strategic-engineering/SKILL.md) | 战略式工程：按成熟专业软件的标准设计、规划、写代码，不写“能跑就行”的玩具代码。先查专业做法（附出处），从问题归纳缺失的机制、按层建，概念完整，按十倍规模设计，用最好的引擎；全面检查有覆盖表和停止标准。 |
 | [think-first](skills/think-first/SKILL.md) | 手动入口（`/think-first`），一次用上 beyond-the-example、blind-spot、find-the-wheel：先读懂例子，再找盲区，再找轮子，开头一起交给用户定。 |
-| [megacooking](skills/megacooking/SKILL.md) | 开大火：先许过分的愿望，立清单，群起子 agent，清单没清完不收工；最后用 full-count 对数、排雷，如实交代做到多少。很费用量。 |
+| [megacooking](skills/megacooking/SKILL.md) | 开大火：先许过分的愿望，再由你勾选要不要用 full-count 清点到底、开一群子 agent、换人排雷；做完如实交代做到多少。很费用量。 |
 
 ## 安装
 

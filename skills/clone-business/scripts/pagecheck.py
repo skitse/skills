@@ -9,6 +9,14 @@
 
     pagecheck.py solo 网址 [网址…]                  没有参考页时单独查：死按钮、空链接、坏图、溢出、报错
 
+    pagecheck.py parts clone/pages.json             数出参考页一共有多少段、多少个按钮，交给 full-count 当清单
+        写出 parts.jsonl（每项一行）和 front.json（full-count 的清单）。清单由程序数，不手写
+    pagecheck.py built clone/pages.json             成品做全了没有：按清单对数，再打开成品逐项核实
+        做完一项就往 front.jsonl 追加一行：
+        {"id": "清单里的编号", "url": "成品网址", "out": "成品这一段（或按钮）上真能看到的一句字"}
+        {"id": "…", "status": "skip", "why": "原因", "approved": "用户的原话"}
+        并到别处、故意做得更简单，加 "note": "为什么"，会列给用户看
+
     --widths 1440,768,390    要比的屏幕宽度
     --controls 60            每页最多试多少个控件（悬停和点击）；没试完算没查成
     --accept 文件.json       认可的差异：[{"id": "报告里的编号", "why": "原因"}]，照样列在报告里
@@ -24,6 +32,7 @@ all 会把结果写进 pages.json 旁边的 pagecheck.json，总表收工时要�
 import argparse
 import fnmatch
 import hashlib
+import importlib.util
 import json
 import os
 import pathlib
@@ -111,6 +120,39 @@ CONTROLS = r"""() => { const o = []; const seen = new Set();
       y: Math.round(r.top + scrollY), x: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height),
       click: tag !== 'a' && !(tag === 'button' && e.type === 'submit' && e.form) || (tag === 'a' && /^(#|javascript:)?$/.test(e.getAttribute('href') || ''))}); }
   return o; }"""
+
+# 把页面从上到下切成段。切开会丢东西的就不切，零碎的小块自己算一段
+SECTIONS = r"""() => {
+  const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+  const shown = (e) => !e.checkVisibility || e.checkVisibility({opacityProperty: true, visibilityProperty: true});
+  const vis = (e) => { const r = e.getBoundingClientRect(); return shown(e) && r.width > 1 && r.height > 1 && r.right + scrollX > 0 && r.bottom + scrollY > 0 && r.left < innerWidth; };
+  const skip = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'LINK', 'META']);
+  const media = (e) => [e, ...e.querySelectorAll('*')].filter(x => vis(x) && (['IMG', 'VIDEO', 'CANVAS'].includes(x.tagName)
+    || x.tagName === 'svg' && !x.parentElement.closest('svg') && x.getBoundingClientRect().width > 40 || getComputedStyle(x).backgroundImage.includes('url(')));
+  const full = (e) => norm(e.innerText) || media(e).length;
+  const kids = (e) => [...(e.shadowRoot || e).children].flatMap(c => skip.has(c.tagName) || !shown(c) ? []
+    : vis(c) ? [c] : c.children.length ? kids(c) : []).filter(full);
+  const out = [], len = (e) => norm(e.innerText).length;
+  const add = (e) => {
+    const r = e.getBoundingClientRect(), all = [e, ...e.querySelectorAll('*')].filter(vis);
+    const head = all.find(x => /^H[1-4]$/.test(x.tagName) && norm(x.innerText));
+    const words = all.filter(x => [...x.childNodes].some(n => n.nodeType === 3 && norm(n.textContent)));
+    const pics = media(e), acts = all.filter(x => x.matches('a,button,summary,input,select,textarea,[role=button],[role=tab]'));
+    const buttons = acts.filter(x => x.matches('button,summary,[role=button],[role=tab]')).map(x => norm(x.innerText || x.getAttribute('aria-label') || x.title).slice(0, 80));
+    out.push({title: norm((head || words[0] || e).innerText).slice(0, 80), text: norm(e.innerText), alts: pics.map(x => x.alt || x.getAttribute('aria-label') || '').filter(Boolean),
+      labels: acts.map(x => norm(x.getAttribute('aria-label') || x.title)).filter(Boolean), texts: words.length, media: pics.length, acts: acts.length, buttons: [...new Set(buttons.filter(Boolean))],
+      y: Math.round(r.top + scrollY), h: Math.round(r.height)});
+  };
+  const cut = (e) => {
+    const ks = kids(e), r = e.getBoundingClientRect();
+    const big = ks.filter(k => { const b = k.getBoundingClientRect(); return b.width >= innerWidth * 0.5 && b.height >= 40; });
+    const kept = ks.reduce((n, k) => n + len(k), 0) >= len(e) * 0.9;
+    if (e === document.body || kept && (big.length === 1 && ks.length === 1 || big.length >= 2 && (e.tagName === 'MAIN' || r.height > innerHeight * 1.2))) ks.forEach(cut);
+    else add(e);
+  };
+  cut(document.body);
+  return out.sort((a, b) => a.y - b.y);
+}"""
 
 
 # ---- 比较。都是纯函数，方便测试
@@ -381,6 +423,185 @@ def judge_solo(page):
     return out + [(tag_id("报错", e), "页面报错", e[:160]) for e in page["errors"]]
 
 
+# ---- 成品做全了没有：清单从参考页数出来，对数用 full-count
+
+def tally():
+    """full-count 的对数脚本。装在同一个 skills 目录里。"""
+    here = pathlib.Path(__file__)
+    for root in (here.resolve().parents[2], here.absolute().parents[2], pathlib.Path.home() / ".claude/skills"):
+        f = root / "full-count/scripts/tally.py"
+        if f.is_file():
+            spec = importlib.util.spec_from_file_location("tally", f)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+    raise RuntimeError("没找到 full-count，前端要靠它对数，先把它装到同一个 skills 目录")
+
+
+def list_parts(pages):
+    """[(网址, look 的结果)] → 清单。几页共用的页头页脚只算一次。"""
+    out, seen = [], set()
+    for url, page in pages:
+        for s in page["sections"]:
+            same = norm(s["text"]) or "|".join(s["alts"]) or f"{url}{s['y']}"
+            if same in seen:
+                continue
+            seen.add(same)
+            title = s["title"] or "没有文字的一段"
+            # 参考页自己在哪些宽度下看得到这一段，成品就要在哪些宽度下有
+            at = [w for w, p in page["widths"].items() if not s["title"] or norm(s["title"]) in p["said"]]
+            out.append(dict(id=tag_id(url, "段", same), page=url, kind="段", title=title, texts=s["texts"], media=s["media"], acts=s["acts"], buttons=len(s["buttons"]), widths=at))
+            # 一段里按钮太多，多半是嵌进来的产品演示，逐个列没有意义，只比数量
+            for b in s["buttons"] if len(s["buttons"]) <= 12 else []:
+                if (url, norm(b)) not in seen:
+                    seen.add((url, norm(b)))
+                    out.append(dict(id=tag_id(url, "按钮", norm(b)), page=url, kind="按钮", title=b, inside=title))
+    return out
+
+
+def judge_built(parts, res, looks):
+    """清单里每一项，成品里是不是真有。looks：成品网址 → look 的结果。返回 (问题, 说明过的)。"""
+    out, told, used = [], [], {}
+    for p in parts:
+        r = res.get(p["id"])
+        if not r or r.get("status", "done") != "done" or not norm(r.get("out")):
+            continue  # 没做、跳过由 full-count 报
+        name, say = f"{p['kind']}「{p['title'][:30]}」{p['id']}", norm(r["out"])
+        page = looks.get(r.get("url"))
+        if page is None:
+            out.append((tag_id(p["id"], "网址"), "成品打不开", f"{name}：{r.get('url') or '没写成品网址'}"))
+            continue
+        doubt = []
+        if p["kind"] == "段":
+            hit = [s for s in page["sections"] if say in norm(s["text"]) or say in map(norm, s["alts"])]
+            gone = [w for w in p["widths"] if w in page["widths"] and say not in page["widths"][w]["said"]
+                    and not any(say == norm(i["text"]) for i in page["widths"][w]["items"])]
+            if not hit:
+                out.append((tag_id(p["id"], "没有"), "成品里没有", f"{name}：页面上找不到「{r['out'][:40]}」"))
+                continue
+            if gone:
+                out.append((tag_id(p["id"], "宽度"), "这个宽度下没有", f"{name}：{'、'.join(gone)}"))
+            mine = max(hit, key=lambda s: s["texts"] + s["media"])
+            if p["texts"] >= 4 and mine["texts"] < p["texts"] * 0.5:
+                doubt.append(f"文字 {p['texts']} 处→{mine['texts']} 处")
+            if p["media"] and not mine["media"]:
+                doubt.append(f"参考有 {p['media']} 张图，这里一张没有")
+            if p["acts"] and not mine["acts"]:
+                doubt.append("参考能点能填，这里不能")
+            if p["buttons"] > 12 and len(mine["buttons"]) < p["buttons"] * 0.5:
+                doubt.append(f"按钮 {p['buttons']} 个→{len(mine['buttons'])} 个")
+            key = (r["url"], mine["y"])
+        else:
+            if not any(say == norm(b) for s in page["sections"] for b in s["buttons"] + s["labels"]) \
+                    and not any(say == norm(x["text"]) for x in page["links"] if x["raw"]):
+                out.append((tag_id(p["id"], "没有"), "成品里没有", f"{name}：没有叫「{r['out'][:40]}」的按钮或链接"))
+                continue
+            key = (r["url"], say)
+        if key in used:
+            doubt.append(f"和「{used[key][:20]}」指的是同一处")
+        used.setdefault(key, p["title"])
+        if len(say) > 12 and say == norm(p["title"]):
+            doubt.append("文案和参考站一字不差")
+        if doubt:
+            text = f"{name}：{'；'.join(doubt)}"
+            if str(r.get("note") or "").strip():
+                told.append(f"{text}。说明：{r['note']}")
+            else:
+                out.append((tag_id(p["id"], "薄"), "做薄了", text + "。补上，或用 note 写明为什么"))
+    return out, told
+
+
+def look_all(urls, a, prefix):
+    """几个页面同时看，最多四个。返回 {网址: 结果或异常}。"""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(u):
+        try:
+            return solo(u, a, a.out / (prefix + tag_id(u)))
+        except Exception as e:
+            return e
+    with ThreadPoolExecutor(4) as pool:
+        return dict(zip(urls, pool.map(one, urls)))
+
+
+def cmd_parts(a):
+    t, here = tally(), a.pages.parent
+    plan, listing = here / "front.json", here / "parts.jsonl"
+    if plan.exists() and not a.again:
+        raise RuntimeError(f"{plan} 已经有了；页面真的变了才用 --again 重数")
+    pages = json.loads(a.pages.read_text(encoding="utf-8")).get("pages") or []
+    # 只来学一点的页面不算总数，它们的好处记在功能总表里
+    todo = [x for x in pages if not x.get("only")] or pages
+    if not todo:
+        raise RuntimeError("pages.json 里一个页面都没有")
+    a.controls, got = 0, []
+    for url, page in look_all(list(dict.fromkeys(x["ref"] for x in todo)), a, "parts-").items():
+        if isinstance(page, Exception):
+            raise RuntimeError(f"{url}：{page}")
+        if sum(s["texts"] for s in page["sections"]) < 3:
+            raise RuntimeError(f"{url} 上几乎没有文字，可能被拦了或要登录")
+        got.append((url, page))
+    parts = list_parts(got)
+    listing.write_text("".join(json.dumps(p, ensure_ascii=False) + "\n" for p in parts), encoding="utf-8")
+    made = t.make("rows", [str(listing)], "id")
+    plan.write_text(json.dumps(made, ensure_ascii=False, indent=1), encoding="utf-8")
+    (here / "parts.json").write_text(json.dumps({"pages": digest(a.pages), "parts": digest(listing), "total": len(parts)}), encoding="utf-8")
+    for url, _ in got:
+        print(f"\n{url}")
+        for p in parts:
+            if p["page"] == url:
+                more = f"（文字 {p['texts']}，图 {p['media']}，能点的 {p['acts']}）" if p["kind"] == "段" else ""
+                print(f"  {p['id']} {p['kind']}「{p['title'][:40]}」{more}")
+    print(f"\n前端一共 {len(parts)} 项：{sum(p['kind'] == '段' for p in parts)} 段，{sum(p['kind'] == '按钮' for p in parts)} 个按钮。把这个数告诉用户")
+    return 0
+
+
+def cmd_built(a, accepted):
+    t, here = tally(), a.pages.parent
+    if not (here / "front.json").exists():
+        raise RuntimeError("还没有清单，先运行 parts")
+    if json.loads((here / "parts.json").read_text(encoding="utf-8"))["pages"] != digest(a.pages):
+        raise RuntimeError("pages.json 在数过之后又改了，用 parts --again 重数")
+    done = here / "front.jsonl"
+    done.touch()
+    before = digest(done)
+    plan = json.loads((here / "front.json").read_text(encoding="utf-8"))
+    now, off = t.source_now(plan)
+    res, broken = t.results(str(done))
+    ok = lambda r: r.get("status") == "skip" and all(str(r.get(k) or "").strip() for k in ("why", "approved"))
+    skipped = {i: r for i, r in res.items() if ok(r) and i in now}
+    rest = dict(plan, items=[i for i in plan["items"] if i["id"] not in skipped])
+    undone, bad = t.judge(rest, {i: r for i, r in res.items() if i not in skipped}, now, False)
+    parts = [json.loads(v) for v in now.values()]
+    title = {p["id"]: f"{p['kind']}「{p['title'][:40]}」" for p in parts}
+    looks, found, failed = {}, [], 0
+    urls = sorted({r["url"] for i, r in res.items() if i in now and i not in skipped and r.get("url")})
+    for u, page in look_all(urls, a, "built-").items():
+        if isinstance(page, Exception):
+            print(f"{u}\n  没查成：{str(page).splitlines()[0][:200]}")
+            failed += 1
+            continue
+        looks[u] = page
+        failed += unfinished(looks[u], u)
+        found += [(tag_id(u, i), c, f"{u} {x}") for i, c, x in judge_solo(looks[u])]
+    wrong, told = judge_built(parts, res, looks)
+    found = [f for f in {f[0]: f for f in wrong + found}.values() if f[0] not in accepted]
+    left = {i["id"] for i in rest["items"] if i["id"] not in res or res[i["id"]].get("status", "done") != "done"}
+    print(f"\n成品前端：该做 {len(plan['items'])} 项，说做了 {len(rest['items']) - len(left)}，没做 {len(left)}，用户同意跳过 {len(skipped)}")
+    for head, rows in (("对不上", off + broken + bad), ("没做", [title.get(i["id"], i["id"]) + " " + i["id"] for i in rest["items"] if i["id"] in left]),
+                       ("打开成品看，不对的", [f"{c} {i} {x}" for i, c, x in found]), ("说明过的", told)):
+        if rows:
+            print(f"\n{head} {len(rows)}：")
+            print("\n".join(f"  {x}" for x in rows[:60]) + (f"\n  ……还有 {len(rows) - 60} 条" if len(rows) > 60 else ""))
+    open_ = len(off + broken + bad) + len(undone) + len(found)
+    (here / "built.json").write_text(json.dumps(
+        {"parts": digest(here / "parts.jsonl"), "results": before, "total": len(plan["items"]), "open": open_, "unfinished": failed,
+         "skipped": [f"{title[i]}：{r['why']}；用户原话：{r['approved']}" for i, r in skipped.items()], "told": told,
+         "accepted": accepted, "widths": a.widths}, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"\n{f'还有 {open_} 处，{failed} 页没查完' if open_ or failed else '每一项都在成品里找到了；再用 full-count 的 draw 抽几项细看'}")
+    return 2 if failed else int(open_ > 0)
+
+
 # ---- 用浏览器看页面
 
 def reacted(calm, before, after):
@@ -471,6 +692,7 @@ def look(browser, url, widths, out, name, limit, twice):
         shot = page.evaluate(COLLECT)
         links = shot.pop("links")
         shot["moving"] = moving
+        shot["said"] = norm(page.evaluate("document.body.innerText"))
         page.screenshot(path=str(out / f"{name}-{w}.png"), full_page=True)
         if twice:
             page.reload(wait_until="load")
@@ -485,6 +707,7 @@ def look(browser, url, widths, out, name, limit, twice):
         data["widths"][str(w)] = shot
         if n == 0:
             data["links"] = links
+            data["sections"] = page.evaluate(SECTIONS)
             data["controls"], data["untried"] = try_controls(page, url, limit)
         ctx.close()
     data["hosts"] = sorted(set(data["hosts"]))
@@ -577,7 +800,12 @@ def main(argv=None):
     m.add_argument("pages", type=pathlib.Path)
     o = s.add_parser("solo")
     o.add_argument("urls", nargs="+")
-    for x in (c, m, o):
+    q = s.add_parser("parts")
+    q.add_argument("--again", action="store_true")
+    v = s.add_parser("built")
+    for x in (q, v):
+        x.add_argument("pages", type=pathlib.Path)
+    for x in (c, m, o, q, v):
         x.add_argument("--widths", type=lambda v: [int(i) for i in v.split(",")], default=[1440, 768, 390])
         x.add_argument("--controls", type=int, default=60)
         x.add_argument("--accept", type=pathlib.Path)
@@ -589,6 +817,12 @@ def main(argv=None):
             if not str(x.get("why", "")).strip():
                 p.error(f"--accept 里 {x.get('id')} 没写原因")
             accepted[x["id"]] = x["why"]
+    if a.cmd in ("parts", "built"):
+        try:
+            return cmd_parts(a) if a.cmd == "parts" else cmd_built(a, accepted)
+        except Exception as e:
+            print(f"没查成：{str(e).splitlines()[0][:300]}", file=sys.stderr)
+            return 2
     if a.cmd == "solo":
         bad = failed = 0
         for u in a.urls:
@@ -607,6 +841,8 @@ def main(argv=None):
     else:
         spec = json.loads(a.pages.read_text(encoding="utf-8"))
         pages, skip = spec["pages"], []
+        if not pages:
+            p.error("pages.json 里一个页面都没有")
         for x in spec.get("skip", []):
             if not str(x.get("why", "")).strip():
                 p.error(f"skip 里 {x.get('ref')} 没写原因")

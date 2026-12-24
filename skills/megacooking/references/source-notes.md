@@ -23,7 +23,7 @@
 
 ## 2026-12-24 改名 megacooking
 
-用户要求做成 megacooking，改叫这个名字，并结合 full-count。说法来自主播 xQc 用 AI 写游戏时的口头禅（mega cooking、mass-swarming），多是粉丝站和营销博客的二手转述，含义不固定。参考过 wxshen-dev/xqc-skills（MIT，只借思路）：它的 mega-cook 和 swarm-it 很克制（不扩范围、子 agent 有界），这里没照搬，用户要的是开大火；沿用了"同一个文件一个负责人""子 agent 说做完不算"。清点直接调用 full-count，不抄一份。改写后没有测过。
+用户要求做成 megacooking，改叫这个名字，并结合 full-count。说法来自主播 xQc 用 AI 写游戏时的口头禅（mega cooking、mass-swarming），多是粉丝站和营销博客的二手转述，含义不固定。参考过 wxshen-dev/xqc-skills（MIT，只借思路）：它的 mega-cook 和 swarm-it 很克制（不扩范围、子 agent 有界），这里没照搬，用户要的是开大火；沿用了"同一个文件一个负责人""子 agent 说做完不算"。清点直接调用 full-count，不抄一份。随后用户指出不一定每次都要 full-count，改成开工前让用户勾选。改写后没有测过。
 
 ## 测试情况
 

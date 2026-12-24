@@ -98,5 +98,54 @@ class T(unittest.TestCase):
         self.assertEqual(P.unlisted([ref], ["https://r.com", "https://r.com/a"], ["https://r.com/blog/*"]), ["https://r.com/b"])
 
 
+def section(title, y=0, **kw):
+    return {**dict(title=title, text=title, alts=[], labels=[], texts=5, media=1, acts=1, buttons=[], y=y, h=400), **kw}
+
+
+def seen(sections):
+    said = P.norm("".join(s["text"] for s in sections))
+    return dict(sections=sections, links=[], widths={w: dict(said=said, items=[]) for w in ("1440", "390")})
+
+
+class Built(unittest.TestCase):
+    def judge(self, parts, res, page):
+        out, told = P.judge_built(parts, {r["id"]: r for r in res}, {"u": page})
+        return [c for _, c, _ in out], told
+
+    def test_shared_footer_counted_once(self):
+        foot = section("Footer", 900, buttons=["Subscribe"])
+        parts = P.list_parts([("a", seen([section("Hero"), foot])), ("b", seen([section("Price"), foot]))])
+        self.assertEqual([p["title"] for p in parts], ["Hero", "Footer", "Subscribe", "Price"])
+
+    def test_claims_are_checked_on_the_page(self):
+        parts = P.list_parts([("a", seen([section("Hero", buttons=["Go"]), section("Proof", 500)]))])
+        mine = [dict(id=p["id"], url="u", out=o) for p, o in zip(parts, ("我们的开头", "开始", "客户怎么说"))]
+        good = seen([section("我们的开头", buttons=["开始"]), section("客户怎么说", 500)])
+        self.assertEqual(self.judge(parts, mine, good), ([], []))
+        self.assertEqual(self.judge(parts, mine, seen([section("我们的开头", buttons=["开始"])]))[0], ["成品里没有"])
+        self.assertEqual(self.judge(parts, mine, seen([section("我们的开头"), section("客户怎么说", 500)]))[0], ["成品里没有"])
+        good["widths"]["390"]["said"] = "我们的开头"
+        self.assertEqual(self.judge(parts, mine, good)[0], ["这个宽度下没有"])
+
+    def test_thin_needs_a_reason(self):
+        parts = P.list_parts([("a", seen([section("Hero", texts=10)]))])
+        r = dict(id=parts[0]["id"], url="u", out="开头")
+        page = seen([section("开头", texts=2, media=0)])
+        self.assertEqual(self.judge(parts, [r], page)[0], ["做薄了"])
+        self.assertEqual(len(self.judge(parts, [dict(r, note="用户要极简")], page)[1]), 1)
+
+    def test_dense_buttons_are_counted_not_listed(self):
+        many = [f"b{i}" for i in range(20)]
+        parts = P.list_parts([("a", seen([section("Demo", buttons=many)]))])
+        self.assertEqual(len(parts), 1)
+        r = dict(id=parts[0]["id"], url="u", out="演示")
+        self.assertEqual(self.judge(parts, [r], seen([section("演示", buttons=many[:3])]))[0], ["做薄了"])
+
+    def test_one_section_cannot_stand_for_two(self):
+        parts = P.list_parts([("a", seen([section("Hero"), section("Proof", 500)]))])
+        res = [dict(id=p["id"], url="u", out="开头") for p in parts]
+        self.assertEqual(self.judge(parts, res, seen([section("开头")]))[0], ["做薄了"])
+
+
 if __name__ == "__main__":
     unittest.main()
