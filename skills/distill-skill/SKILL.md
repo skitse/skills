@@ -21,6 +21,8 @@ description: 博采众长做 skill，也负责让已有的 skill 保持最新。
 | 更新已有的，或把某个来源加进去 | `references/updating.md`，要取舍时回到第三、四节 |
 | 改进这份 skill 自己 | `references/improving-itself.md` |
 
+不管哪种，先跑一次 `python3 scripts/corrections.py list`：它顺手把用户平时说的话收下来（对话记录会过期，不收就丢），并列出哪些毛病说过几遍。和这次无关就接着做；要用时见 `references/improving-itself.md`。
+
 ## 一、想清楚要做的是什么
 
 读 `../think-first/SKILL.md`，按它的三步做（它只能由用户手动调用，所以直接读文件）。做完要能回答：
