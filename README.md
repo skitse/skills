@@ -11,11 +11,13 @@ skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` �
 | [clone-business](skills/clone-business/SKILL.md) | 复刻一门生意：同时拆几家网站，合并成一张功能总表，加上自己的优势，做到前端、支付、客服、后台、运维都齐。开工前先问是不是要完完全全克隆，动效、交互、对接的服务等 16 项由你勾选，勾了的逐条列、逐条验。总表由脚本检查和锁定，防漏做、防提前宣布完成。 |
 | [clone-anything](skills/clone-anything/SKILL.md) | 什么都能克隆：软件、算法、论文方法、文风、流程、实物。先定克隆哪一层，学透原件，再拿原件当裁判。`parity.py` 让两边做同一批题，查出空壳、封存考题 |
 | [deliver-data-package](skills/deliver-data-package/SKILL.md) | 毕设里给导师出“公司交付式数据包”的规格与检查清单：一个分析一个编号文件夹，里面是能直接进 R 的 TSV、一张基础图和说明；旧图并入、上一版保留、先登记台账再发。 |
+| [deepseek](skills/deepseek/SKILL.md) | 挖真正的信息差（和 DeepSeek 模型无关，只能手动 `/deepseek` 调用）：源头报价、批发价、中标成交价、上游是谁、中间加了几道价。`doors.py` 同时问二十来种入口，分清“真没有”和“没问成”；`trail.py` 查发现缺不缺出处、口径和反证。 |
 | [distill-skill](skills/distill-skill/SKILL.md) | 博采众长做 skill：广泛收集、通读原文、拆成一条条做法，选新弃旧后合成一个自己的。也负责更新已有的 skill：`upstream.py` 查每个出处变了什么；每次把方法本身的教训记下来，攒够再改自己。 |
 | [find-the-wheel](skills/find-the-wheel/SKILL.md) | 动手前别重复造轮子：上网广泛找开源项目、组件、服务和可参照的闭源产品，判断能不能用、怎么用，先报告再动手。只想提醒盲区、不需要大搜时用更轻的 blind-spot。 |
 | [full-count](skills/full-count/SKILL.md) | 一个都不能少：防止 AI 在量大的活里偷懒。总数从源头数，收工时由程序重数一遍，列出少了哪些、哪些像在糊弄，再抽几项细看。读资料、翻译、处理数据、全面排查都能用。 |
 | [harness-unhobbling](skills/harness-unhobbling/SKILL.md) | 设计或审视 agent harness（系统提示、工具和 MCP、skill、子 agent、预算和超时）时，判断哪些结构该拆、哪些护栏该留。依据 Anthropic《Unhobbling agent harnesses》（2026-12-08），以及官方 skill-creator 和《Skill authoring best practices》里写 skill 的要求。 |
 | [lab-playbook](skills/lab-playbook/SKILL.md) | 官方经验手册：把 Anthropic 和 OpenAI 的 36 篇文章整理成按场景查的做法，新的优先；每篇另有一份讲清问题、做法和局限的笔记，附“已经改口的老建议”对照表、查新文章和抓原文的脚本。 |
+| [reverse-prompt](skills/reverse-prompt/SKILL.md) | 从成品倒推提示词（只能手动 `/reverse-prompt` 调用）：给视频、图片、3D 模型、网页或动效，派一个子代理看细、量准，写出一份 Claude 能照着做的提示词再交回来。`measure.py` 逐帧量出每次变化的时间、方向和颜色，`cover.py` 查提示词漏了哪件。 |
 | [seo-geo](skills/seo-geo/SKILL.md) | 让你做的东西被人和 AI 找到、看懂、选中：网站、新产品、开源项目、论文、科研软件都管，海外和中国大陆都管。带三个脚本：查爬虫能不能拿到内容，查仓库按别人会搜的词排第几，统计 AI 回答的抽样。 |
 | [land-the-joke](skills/land-the-joke/SKILL.md) | 写段子、吐槽，给文案加好笑，诊断为什么不好笑：从真实材料里找没人说破的事，多写、扔掉第一批，由人来选，并记住选了什么。附 AI 幽默现状的论文依据。 |
 | [macos-beta-app-store-release](skills/macos-beta-app-store-release/SKILL.md) | 在 beta 版 macOS 上打包、校验、上传 iOS App Store 构建，处理只由 `BuildMachineOSBuild` 引起的 ITMS-90111。 |
