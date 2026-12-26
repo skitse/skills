@@ -18,7 +18,7 @@ skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` �
 | [harness-unhobbling](skills/harness-unhobbling/SKILL.md) | 设计或审视 agent harness（系统提示、工具和 MCP、skill、子 agent、预算和超时）时，判断哪些结构该拆、哪些护栏该留。依据 Anthropic《Unhobbling agent harnesses》（2026-12-08），以及官方 skill-creator 和《Skill authoring best practices》里写 skill 的要求。 |
 | [lab-playbook](skills/lab-playbook/SKILL.md) | 官方经验手册：把 Anthropic 和 OpenAI 的 36 篇文章整理成按场景查的做法，新的优先；每篇另有一份讲清问题、做法和局限的笔记，附“已经改口的老建议”对照表、查新文章和抓原文的脚本。 |
 | [powerful-prompt](skills/powerful-prompt/SKILL.md) | 一句话直出（只能手动 `/powerful-prompt` 调用）：把一大段想法压成一条短而有力的提示词，连同档位和跑法一起给；也诊断提示词为什么效果平平。附一张词表，写明哪些说法有依据、哪些只是流传。 |
-| [reverse-prompt](skills/reverse-prompt/SKILL.md) | 从成品倒推提示词（只能手动 `/reverse-prompt` 调用）：给视频、图片、3D 模型、网页或动效，派一个子代理看细、量准，写出一份 Claude 能照着做的提示词再交回来。`measure.py` 逐帧量出每次变化的时间、方向和颜色，`cover.py` 查提示词漏了哪件。 |
+| [reverse-prompt](skills/reverse-prompt/SKILL.md) | 从成品倒推提示词，两种用法：照着做一个同样的（视频、图片、3D 模型、网页、动效），或者把行家的做法学下来，换个活也会做，并让没有上下文的 AI 盲测一遍。`measure.py` 逐帧量出每次变化的时间、方向和颜色，`cover.py` 查提示词漏了哪件。 |
 | [seo-geo](skills/seo-geo/SKILL.md) | 让你做的东西被人和 AI 找到、看懂、选中：网站、新产品、开源项目、论文、科研软件都管，海外和中国大陆都管。带三个脚本：查爬虫能不能拿到内容，查仓库按别人会搜的词排第几，统计 AI 回答的抽样。 |
 | [land-the-joke](skills/land-the-joke/SKILL.md) | 写段子、吐槽，给文案加好笑，诊断为什么不好笑：从真实材料里找没人说破的事，多写、扔掉第一批，由人来选，并记住选了什么。附 AI 幽默现状的论文依据。 |
 | [mi-yu-ren](skills/mi-yu-ren/SKILL.md) | 二游谜语人腔（只能手动 `/mi-yu-ren` 调用）：把一句大白话说得郑重又让人想歪，揭开谜底只是件小事。也能一直这样聊天，或者把谜语台词翻回人话。 |
