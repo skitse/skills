@@ -21,6 +21,7 @@ skitse 自己写的 agent skill。一个 skill 一个目录，放在 `skills/` �
 | [reverse-prompt](skills/reverse-prompt/SKILL.md) | 从成品倒推提示词（只能手动 `/reverse-prompt` 调用）：给视频、图片、3D 模型、网页或动效，派一个子代理看细、量准，写出一份 Claude 能照着做的提示词再交回来。`measure.py` 逐帧量出每次变化的时间、方向和颜色，`cover.py` 查提示词漏了哪件。 |
 | [seo-geo](skills/seo-geo/SKILL.md) | 让你做的东西被人和 AI 找到、看懂、选中：网站、新产品、开源项目、论文、科研软件都管，海外和中国大陆都管。带三个脚本：查爬虫能不能拿到内容，查仓库按别人会搜的词排第几，统计 AI 回答的抽样。 |
 | [land-the-joke](skills/land-the-joke/SKILL.md) | 写段子、吐槽，给文案加好笑，诊断为什么不好笑：从真实材料里找没人说破的事，多写、扔掉第一批，由人来选，并记住选了什么。附 AI 幽默现状的论文依据。 |
+| [mi-yu-ren](skills/mi-yu-ren/SKILL.md) | 二游谜语人腔（只能手动 `/mi-yu-ren` 调用）：把一句大白话说得郑重又让人想歪，揭开谜底只是件小事。也能一直这样聊天，或者把谜语台词翻回人话。 |
 | [macos-beta-app-store-release](skills/macos-beta-app-store-release/SKILL.md) | 在 beta 版 macOS 上打包、校验、上传 iOS App Store 构建，处理只由 `BuildMachineOSBuild` 引起的 ITMS-90111。 |
 | [mt-then-fix](skills/mt-then-fix/SKILL.md) | 用机器翻译代替 AI 自己翻来去 AI 味：先跑 Google/DeepL/Argos 机翻，再对照原文按档位做最小改动（轻：只改错；中：再管学术语体和领域术语；重：改到通顺）。支持回译和多语言绕路（绕 0–3 次）。 |
 | [pitch-deck-craft](skills/pitch-deck-craft/SKILL.md) | 做一份装逼、又看得出设计哲学的 PPT：最有排场的页面用来讲作者相信什么、为什么这样设计、舍掉了什么。附排版手法和 python-pptx 脚本，做出来的文字在 PowerPoint 里仍可编辑。 |
